@@ -1,21 +1,38 @@
 package database;
 
-import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.util.Properties;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.stream.Collectors;
 
 public class DatabaseInitializer {
 
-    private static final String URL = "jdbc:mariadb://localhost:3306/tuotantoprosessi";
-    private static final String USER = "root";
-    private static final String PASSWORD = "";
+    private static Properties loadProperties() {
+        try (InputStream is = DatabaseInitializer.class.getResourceAsStream("/application.properties")) {
+            if (is == null) {
+                throw new RuntimeException("application.properties not found in resources/");
+            }
+            Properties props = new Properties();
+            props.load(is);
+            return props;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load application.properties", e);
+        }
+    }
 
     public static void initialize() {
-        try (Connection conn = DriverManager.getConnection(URL, USER, PASSWORD)) {
+        Properties props = loadProperties();
+
+        String url = props.getProperty("db.url");
+        String user = props.getProperty("db.user");
+        String password = props.getProperty("db.password");
+
+        try (Connection conn = DriverManager.getConnection(url, user, password)) {
 
             InputStream is = DatabaseInitializer.class.getResourceAsStream("/database/schema.sql");
             if (is == null) {
@@ -45,6 +62,7 @@ public class DatabaseInitializer {
         }
     }
 }
+
 
 // TODO: add to main method of simulator to initialize database before running
 /* public static void main(String[] args) {
