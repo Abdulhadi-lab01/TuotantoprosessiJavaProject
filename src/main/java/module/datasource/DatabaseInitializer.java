@@ -1,4 +1,4 @@
-package datasource;
+package module.datasource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -80,7 +80,7 @@ public class DatabaseInitializer {
             if (detailsEmpty && equipmentEmpty) {
                 InputStream dataIs = DatabaseInitializer.class.getResourceAsStream("/datasource/data.sql");
                 if (dataIs == null) {
-                    throw new RuntimeException("data.sql not found in resources/datasource/");
+                    throw new RuntimeException("data.sql not found in resources/module.datasource/");
                 }
                 String dataSql = new BufferedReader(new InputStreamReader(dataIs))
                         .lines()

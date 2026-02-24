@@ -3,14 +3,14 @@ Metropolia Group Project - a simulation of the production process for electric m
 
 ## Database Setup
 
-The project uses MariaDB as the datasource engine.
+The project uses MariaDB as the module.datasource engine.
 
 You do NOT need to manually create tables or insert data.  
-The application will automatically initialize the datasource on startup.
+The application will automatically initialize the module.datasource on startup.
 
 ### Requirements
 - MariaDB installed locally
-- A datasource named tuotantoprosessi must exist
+- A module.datasource named tuotantoprosessi must exist
 - A local MariaDB user named simulator must exist (see instructions below)
 
 ## Database Configuration
@@ -22,7 +22,7 @@ The project does NOT store any credentials in the source code.
 
 Create the file: src/main/resources/application.properties
 
-Add your own datasource settings: 
+Add your own module.datasource settings: 
 
 db.url=jdbc:mariadb://localhost:3306/tuotantoprosessi
 db.user=simulator
@@ -30,7 +30,7 @@ db.password=1234
 
 This file is ignored by Git, so everyone can have their own version.
 
-### 2. Create the datasource
+### 2. Create the module.datasource
 
 You can create it with:
 
@@ -48,7 +48,7 @@ GRANT ALL PRIVILEGES ON tuotantoprosessi.* TO 'simulator'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-This user will be used by the Java application to access the datasource.
+This user will be used by the Java application to access the module.datasource.
 
 ### 4. Run the project
 

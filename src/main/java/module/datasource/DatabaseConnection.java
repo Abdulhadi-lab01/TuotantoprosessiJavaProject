@@ -1,11 +1,11 @@
-package datasource;
+package module.datasource;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-import static datasource.DatabaseInitializer.loadProperties;
+import static module.datasource.DatabaseInitializer.loadProperties;
 
 public class DatabaseConnection {
 
