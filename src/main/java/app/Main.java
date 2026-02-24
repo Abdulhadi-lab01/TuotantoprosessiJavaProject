@@ -39,6 +39,7 @@ public class Main {
         System.out.println();
         System.out.println(m.getName() + ": " + m.getType());
 
+        // Terminate the database connection when the application is shutting down
         datasource.DatabaseConnection.terminate();
     }
 }
