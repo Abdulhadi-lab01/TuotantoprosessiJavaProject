@@ -1,10 +1,10 @@
 package app;
 
-import module.dao.MachineDao;
-import module.dao.PartDao;
-import module.datasource.DatabaseInitializer;
-import module.entity.Machine;
-import module.entity.Part;
+import model.dao.MachineDao;
+import model.dao.PartDao;
+import model.datasource.DatabaseInitializer;
+import model.entity.Machine;
+import model.entity.Part;
 import java.util.List;
 
 public class Main {
@@ -40,6 +40,6 @@ public class Main {
         System.out.println(m.getName() + ": " + m.getType());
 
         // Terminate the database connection when the application is shutting down
-        module.datasource.DatabaseConnection.terminate();
+        model.datasource.DatabaseConnection.terminate();
     }
 }

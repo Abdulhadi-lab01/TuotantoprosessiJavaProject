@@ -1,4 +1,4 @@
-package module.datasource;
+package model.datasource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,7 +51,7 @@ public class DatabaseInitializer {
         try (Connection conn = DriverManager.getConnection(url, user, password)) {
 
             // Read the schema.sql file from resources
-            InputStream schemaIs = DatabaseInitializer.class.getResourceAsStream("/datasource/schema.sql");
+            InputStream schemaIs = DatabaseInitializer.class.getResourceAsStream("/database/schema.sql");
             // Check if the file was found
             if (schemaIs == null) {
                 throw new RuntimeException("schema.sql not found in resources/database/");
@@ -78,7 +78,7 @@ public class DatabaseInitializer {
             boolean equipmentEmpty = isTableEmpty(conn, "equipment");
 
             if (detailsEmpty && equipmentEmpty) {
-                InputStream dataIs = DatabaseInitializer.class.getResourceAsStream("/datasource/data.sql");
+                InputStream dataIs = DatabaseInitializer.class.getResourceAsStream("/database/data.sql");
                 if (dataIs == null) {
                     throw new RuntimeException("data.sql not found in resources/module.datasource/");
                 }
