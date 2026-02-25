@@ -23,4 +23,11 @@ public class TimeRandomaizing {
         }
         return x;
     }
+
+    public static void main(String[] args) {
+        TimeRandomaizing timeRandomaizing = new TimeRandomaizing(10, 20);
+        for (int i = 0; i < 10; i++) {
+            System.out.println(timeRandomaizing.getBinomial());
+        }
+    }
 }
