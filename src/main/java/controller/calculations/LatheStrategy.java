@@ -3,29 +3,63 @@ package controller.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
-public class LatheStrategy implements ProcessingStrategy{
+public class LatheStrategy implements ProcessingStrategy {
 
-  /*
-  * Turning time is conceptually based on the classical formula:
-  *    T = (π * D * L) / (f * N)
-  *
-  * In practice, actual time depends on the number of passes, allowance,
-  * required surface finish and possible re-clamping. For shaft-type parts
-  * of this size, a realistic processing range is 3–8 minutes. This range
-  * reflects typical roughing + finishing operations under normal workshop
-  * conditions.
-  */
+    /*
+     * Simplified turning time estimation for shaft-type parts.
+     *
+     * The model uses feed-per-minute as a base and applies a bounded
+     * complexity factor based on the number of journals, part diameter
+     * and material hardness. Cams and holes are intentionally ignored,
+     * as they are not machined on a lathe.
+     */
 
     @Override
     public TimeRange calculate(Part part, Machine machine) {
-        // For lathe processing, we assume speed and feed are the main factors, and efficiency affects it
+
+        // Cutting length, mm
         double L = part.getLength();
-        double v = machine.getSpeed();
+
+        // Spindle speed, rev/min
+        double n = machine.getSpeed();
+
+        // Feed per revolution, mm/rev
         double f = machine.getFeed();
+
+        // Machine efficiency, 0 < eff ≤ 1
         double eff = machine.getEfficiency();
 
-        double tMax = L / (v * f);
-        double tMin = L / (v * f * eff);
+        // Base feed rate, mm/min
+        double feedPerMinute = f * n;
+
+        // Ideal single-pass turning time, minutes
+        double tNominal = L / feedPerMinute;
+
+        // --- Complexity factor for turning ---
+
+        // Journals: more shoulders → more passes and transitions
+        int journals = part.getJournals();
+
+        // Diameter: larger diameters usually require lower cutting speed / more passes
+        int diameter = part.getDiameter();
+
+        // Hardness: harder material → lower feed/speed in reality
+        int hardness = part.getHardness();
+
+        double complexity =
+                1.0
+                        + 0.03 * journals                    // +3% per journal
+                        + 0.01 * Math.max(0, (diameter - 40) / 10.0) // +1% per 10 mm above 40 mm
+                        + 0.01 * Math.max(0, (hardness - 200) / 50.0); // +1% per 50 HB above 200
+
+        // Cap complexity to avoid unrealistic explosion
+        complexity = Math.min(complexity, 1.5);
+
+        double tComplex = tNominal * complexity;
+
+        // Time range: ideal vs. realistic
+        double tMin = tComplex;        // ideal conditions
+        double tMax = tComplex / eff;  // with efficiency losses
 
         return new TimeRange(tMin, tMax);
     }
