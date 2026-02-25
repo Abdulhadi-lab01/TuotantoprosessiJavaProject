@@ -5,26 +5,41 @@ import model.entity.Part;
 
 public class GrindingStrategy implements ProcessingStrategy {
 
-  /*
-  * Grinding uses the same conceptual model as turning, but with much
-  * smaller feeds and multiple spark-out passes. Actual time depends on
-  * the number of journals, required accuracy, allowance and wheel dressing.
-  *
-  * A realistic range for grinding several journals on a camshaft is
-  * 8–25 minutes. This reflects typical workshop practice rather than
-  * theoretical feed/speed calculations.
-  */
-
+    /*
+     * Simplified grinding time estimation.
+     *
+     * Grinding focuses on bearing journals only. Shaft length or geometry
+     * does not significantly affect the operation.
+     *
+     * Modern CNC grinding typically takes ~2–4 minutes per journal,
+     * including:
+     *   – positioning
+     *   – rough pass
+     *   – finish pass
+     *   – spark‑out
+     *   – wheel approach/withdrawal
+     *
+     * For simulation purposes we assume:
+     *      timePerJournal = 3 minutes
+     *
+     *      T_nominal = num_journals * 3
+     *      T_min = T_nominal
+     *      T_max = T_nominal / efficiency
+     */
 
     @Override
     public TimeRange calculate(Part part, Machine machine) {
-        // For grinding, we assume feed rate is the main factor, and efficiency affects it
-        double L = part.getLength();
-        double feed = machine.getFeed();
+
+        double journals = part.getJournals();
         double eff = machine.getEfficiency();
 
-        double tMax = L / feed;
-        double tMin = L / (feed * eff);
+        // Time per journal in minutes
+        double timePerJournal = 3.0;
+
+        double tNominal = journals * timePerJournal;
+
+        double tMin = tNominal;
+        double tMax = tNominal / eff;
 
         return new TimeRange(tMin, tMax);
     }

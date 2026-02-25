@@ -42,7 +42,7 @@ public class TestFile {
 
         // Check calculation service
         controller.calculations.CalculationService calculationService = new controller.calculations.CalculationService();
-        Part testPart = partDao.getPart(1);
+        Part testPart = partDao.getPart(3);
         Machine lathe = machineDao.getMachine(1);
         Machine mill = machineDao.getMachine(2);
         Machine drill = machineDao.getMachine(3);

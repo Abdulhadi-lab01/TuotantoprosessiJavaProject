@@ -5,26 +5,34 @@ import model.entity.Part;
 
 public class HeatingStrategy implements ProcessingStrategy {
 
-  /*
-  * Induction hardening heats each zone of the shaft within seconds, but
-  * the full cycle includes positioning, rotation, zone-by-zone heating,
-  * quenching and handling. For a camshaft-sized part, the total cycle
-  * typically falls within 1–4 minutes.
-  *
-  * The simulator uses this realistic range instead of calculating exact
-  * heating rates, since the goal is to model production flow rather than
-  * metallurgical parameters.
-  */
+    /*
+     * Induction hardening is performed in batches, not per individual part.
+     *
+     * Typical industrial practice:
+     *   – batch size: ~10 shafts
+     *   – full cycle (loading, positioning, heating, quenching, unloading):
+     *       12–20 minutes depending on equipment
+     *
+     * For simulation we assume:
+     *      batchSize = 10
+     *      baseCycleTime = 15 minutes per batch
+     *
+     * Efficiency affects only the upper bound.
+     */
 
     @Override
     public TimeRange calculate(Part part, Machine machine) {
-        // For heating, we assume power is the main factor, and efficiency affects it
-        double base = machine.getPower();
+
         double eff = machine.getEfficiency();
 
-        double tMax = part.getLength() / base;
-        double tMin = part.getLength() / (base * eff);
+        // Fixed cycle time for a batch of 10 parts
+        double baseCycleTime = 15.0; // minutes
+
+        double tMin = baseCycleTime;
+        double tMax = baseCycleTime / eff;
 
         return new TimeRange(tMin, tMax);
     }
 }
+
+

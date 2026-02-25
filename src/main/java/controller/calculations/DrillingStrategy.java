@@ -1,30 +1,44 @@
 package controller.calculations;
+
 import model.entity.Machine;
 import model.entity.Part;
 
 public class DrillingStrategy implements ProcessingStrategy {
-  /*
-  * Drilling time is based on the classical formula:
-  *    T = L / (f * N)
-  *
-  * However, real drilling includes positioning, tool approach/withdrawal,
-  * possible spot drilling and retraction. For shaft oil channels and
-  * similar holes, a practical estimation is 1–2 minutes per hole.
-  * Therefore:
-  *    T = numberOfHoles * timePerHole
-  *
-  * For 6 holes, the realistic range becomes 6–15 minutes.
-  */
+
+    /*
+     * Simplified drilling time estimation.
+     *
+     * Even with fixtures and modern CNC equipment, drilling includes:
+     *   – positioning and clamping
+     *   – tool approach and withdrawal
+     *   – chip evacuation
+     *   – possible retraction cycles
+     *   – operator actions (setup, repositioning)
+     *
+     * For simulation purposes we assume ~2.5 minutes per hole.
+     *
+     *      T_nominal = holes * 2.5 minutes
+     *
+     * Machine efficiency affects only the upper bound:
+     *
+     *      T_min = T_nominal
+     *      T_max = T_nominal / efficiency
+     */
 
     @Override
     public TimeRange calculate(Part part, Machine machine) {
-        // For drilling, we consider the number of holes and the feed rate
+
         double holes = part.getHoles();
-        double feed = machine.getFeed();
         double eff = machine.getEfficiency();
 
-        double tMax = holes / feed;
-        double tMin = holes / (feed * eff);
+        // Average drilling time per hole (minutes)
+        double timePerHole = 2.5;
+
+        // Nominal drilling time
+        double tNominal = holes * timePerHole;
+
+        double tMin = tNominal;        // ideal conditions
+        double tMax = tNominal / eff;  // real-world losses
 
         return new TimeRange(tMin, tMax);
     }

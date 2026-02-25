@@ -5,25 +5,36 @@ import model.entity.Part;
 
 public class QualityControlStrategy implements ProcessingStrategy {
 
-  /*
-  * Quality control includes dimensional inspection, runout checks,
-  * hardness testing and part repositioning. Actual inspection time varies
-  * widely depending on accuracy requirements, but a realistic range for
-  * a shaft-type part is 3–12 minutes.
-  *
-  * This range reflects typical workshop practice and ensures believable
-  * flow simulation.
-  */
+    /*
+     * Quality control in mass production focuses on:
+     *   – runout (radial and face)
+     *   – sampled roughness
+     *   – visual inspection
+     *
+     * Full geometry is NOT checked for every shaft.
+     *
+     * Model with human factor and handling time:
+     *      baseTime     = 4.5 minutes (setup + runout + visual)
+     *      perJournal   = 0.45 minutes
+     *      handlingTime = 3 minutes (transportation + mounting + removal)
+     *
+     * Efficiency affects only the upper bound.
+     */
 
     @Override
     public TimeRange calculate(Part part, Machine machine) {
-        // For quality control, we can use a fixed base time or derive it from machine power
-        double L = part.getLength();
-        double base = machine.getPower();
+
+        double journals = part.getJournals();
         double eff = machine.getEfficiency();
 
-        double tMax = L / base;
-        double tMin = L / (base * eff);
+        double baseTime = 4.5;        // minutes
+        double perJournal = 0.45;     // minutes per journal
+        double handlingTime = 3.0;    // minutes (transport + setup + removal)
+
+        double tNominal = baseTime + journals * perJournal + handlingTime;
+
+        double tMin = tNominal;
+        double tMax = tNominal / eff;
 
         return new TimeRange(tMin, tMax);
     }
