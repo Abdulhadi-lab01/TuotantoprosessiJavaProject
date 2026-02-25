@@ -9,11 +9,11 @@ public class AcseptingRate {
     public PartState getPartState() {
         int randomValue = (int) (Math.random() * 100) + 1; // Generate a random value between 1 and 100
         if (randomValue <= distribution[0]) {
-            return PartState.Acsepting;
+            return PartState.Accepting;
         } else if (randomValue <= distribution[1]) {
             return PartState.ToTrash;
         } else {
-            return PartState. Resaicle;
+            return PartState.Recycle;
         }
 
     }

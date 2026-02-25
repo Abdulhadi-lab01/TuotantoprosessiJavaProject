@@ -1,7 +1,7 @@
 package model.Rado;
 
 public enum PartState {
-    Acsepting,
+    Accepting,
     ToTrash,
-    Resaicle,
+    Recycle,
 }
