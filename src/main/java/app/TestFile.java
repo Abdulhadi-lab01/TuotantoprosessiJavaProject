@@ -5,9 +5,10 @@ import model.dao.PartDao;
 import model.datasource.DatabaseInitializer;
 import model.entity.Machine;
 import model.entity.Part;
+
 import java.util.List;
 
-public class Main {
+public class TestFile {
     public static void main(String[] args) {
         // Initialize the database (create tables, insert initial data, etc.)
         DatabaseInitializer.initialize();
@@ -38,6 +39,16 @@ public class Main {
         Machine m = machineDao.getMachine(1);
         System.out.println();
         System.out.println(m.getName() + ": " + m.getType());
+
+        // Check calculation service
+        controller.calculations.CalculationService calculationService = new controller.calculations.CalculationService();
+        Part testPart = partDao.getPart(1);
+        Machine testMachine = machineDao.getMachine(1);
+        controller.calculations.TimeRange timeRange = calculationService.calculate(testPart, testMachine);
+        double averageTime = (timeRange.getMinTime() + timeRange.getMaxTime()) / 2;
+        System.out.println();
+        System.out.println("Processing time for " + testPart.getName() + " on " + testMachine.getName() + ": " + averageTime);
+
 
         // Terminate the database connection when the application is shutting down
         model.datasource.DatabaseConnection.terminate();
