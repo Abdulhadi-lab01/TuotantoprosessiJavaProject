@@ -22,6 +22,21 @@ public class Machine {
     public String getName() {
         return name;
     }
+    public double getSpeed(){
+        return speed;
+    }
+    public double getFeed() {
+        return feed;
+    }
+    public double getDepth() {
+        return depth;
+    }
+    public double getPower() {
+        return power;
+    }
+    public double getEfficiency() {
+        return efficiency;
+    }
 
     public String getType() {
         return type;

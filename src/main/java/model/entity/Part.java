@@ -23,4 +23,19 @@ public class Part {
     public String getName() {
         return name;
     }
+    public int getLength() {
+        return length;
+    }
+    public int getDiameter() {
+        return diameter;
+    }
+    public int getJournals() {
+        return journals;
+    }
+    public int getCams() {
+        return cams;    }
+    public int getHoles() {
+        return holes;}
+    public int getHardness() {
+        return hardness;}
 }
