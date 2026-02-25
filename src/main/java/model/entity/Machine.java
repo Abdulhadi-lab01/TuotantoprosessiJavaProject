@@ -1,0 +1,29 @@
+package model.entity;
+
+public class Machine {
+    private String name;
+    private String type;
+    private double speed;
+    private double feed;
+    private double depth;
+    private double power;
+    private double efficiency;
+
+    public Machine(String name, String type, double speed, double feed, double depth, double power, double efficiency) {
+        this.name = name;
+        this.type = type;
+        this.speed = speed;
+        this.feed = feed;
+        this.depth = depth;
+        this.power = power;
+        this.efficiency = efficiency;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getType() {
+        return type;
+    }
+}
