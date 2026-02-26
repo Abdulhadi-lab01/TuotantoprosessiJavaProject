@@ -1,6 +1,7 @@
 package model.entity;
 
 public class Part {
+    private static int id = 0;
     private String name;
     private int length;
     private int diameter;
@@ -17,11 +18,15 @@ public class Part {
         this.diff = diff;
         this.holes = holes;
         this.hardness = hardness;
+        this.id++;
     }
 
     // Getters
     public String getName() {
         return name;
+    }
+    public int getId() {
+        return id;
     }
     public int getLength() {
         return length;
@@ -38,4 +43,6 @@ public class Part {
         return holes;}
     public int getHardness() {
         return hardness;}
+
 }
+
