@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS details (
     length_mm INT,
     diameter_main_mm INT,
     num_journals INT,
-    num_cams INT,
+    diff_coef DOUBLE,
     num_holes INT,
     hardness_hrc INT,
     extra JSON

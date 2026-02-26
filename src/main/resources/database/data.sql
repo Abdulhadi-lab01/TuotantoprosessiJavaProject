@@ -1,12 +1,12 @@
 INSERT INTO details VALUES
                         (1, 'Camshaft 1AZ-FE', 'Toyota 1AZ-FE camshaft',
-                         475, 26, 5, 8, 6, 58, '{"notes": "Typical AZ-series camshaft"}'),
+                         475, 26, 5, 1.8, 6, 58, '{"notes": "Typical AZ-series camshaft"}'),
 
                         (2, 'Crankshaft 1AZ-FE', 'Toyota 1AZ-FE crankshaft',
-                         620, 48, 5, 0, 10, 60, '{"notes": "Forged steel crankshaft for AZ-series engines"}'),
+                         620, 48, 5, 2.5, 10, 60, '{"notes": "Forged steel crankshaft for AZ-series engines"}'),
 
                         (3, 'Gear Shaft', 'Simple gear shaft used for transmission mechanisms',
-                         300, 32, 2, 0, 4, 50, '{"notes": "Basic training part with gear teeth"}');
+                         300, 32, 2, 1.6, 4, 50, '{"notes": "Basic training part with gear teeth"}');
 
 INSERT INTO equipment VALUES
                           (1, 'CNC Lathe', 'Lathe',
