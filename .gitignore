@@ -1,7 +1,7 @@
 # Ignored files for Spring Boot application
 src/main/resources/application.properties
 
-.idea
+.idea/
 
 # Ignore test file
 src/main/java/app/TestFile.java
