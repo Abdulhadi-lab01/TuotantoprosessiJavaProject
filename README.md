@@ -31,7 +31,7 @@ Task management is organized via GitHub Projects (Kanban).
 ## Process Flow Diagram
 The following diagram illustrates the manufacturing workflow used in the simulation:
 
-![process_b.png](docs/process_b.png)
+![process.png](src/main/resources/img/process.png)
 
 
 ## 🗄️ Database Setup
