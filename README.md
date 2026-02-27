@@ -28,6 +28,12 @@ Task management is organized via GitHub Projects (Kanban).
 - Maven
 - GitHub Projects (Kanban)
 
+## Process Flow Diagram
+The following diagram illustrates the manufacturing workflow used in the simulation:
+
+![process_b.png](docs/process_b.png)
+
+
 ## 🗄️ Database Setup
 
 The project uses MariaDB as the model.datasource engine.
