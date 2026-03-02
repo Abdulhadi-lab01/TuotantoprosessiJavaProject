@@ -41,4 +41,10 @@ public class Machine {
     public String getType() {
         return type;
     }
+
+    // Method to calculate the processing time for a given part based on its length and the machine's speed.
+    public double getProcessingTime(Part part) {
+        double length = part.getLength();
+        return length / speed;
+    }
 }
