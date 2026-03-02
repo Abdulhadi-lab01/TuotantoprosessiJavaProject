@@ -1,12 +1,17 @@
 package app;
 
+import model.Rado.TimeRandomaizing;
 import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.datasource.DatabaseInitializer;
 import model.entity.Machine;
 import model.entity.Part;
+import model.entity.QueueModel;
+import simulation.ArrivalEvent;
+import simulation.SimulationEngine;
 
 import java.util.List;
+import java.util.Random;
 
 public class TestFile {
     public static void main(String[] args) {
@@ -80,7 +85,33 @@ public class TestFile {
         System.out.println();
         System.out.println("Processing time for " + testPart.getName() + " on " + qc.getName() + ": " + averageTimeQC);
 
-        // Terminate the database connection when the application is shutting down
+        SimulationEngine engine = new SimulationEngine();
+        QueueModel machineQueue = new QueueModel();
+
+        TimeRandomaizing timeRandom = new TimeRandomaizing(1, 5);
+
+        double currentTime = 0.0;
+        int totalParts = 50;
+        for (int i = 0; i < totalParts; i++) {
+            Part randomPart = parts.get(new Random().nextInt(parts.size()));
+
+            double interArrivalTime = timeRandom.getBinomial();
+            currentTime += interArrivalTime;
+
+            ArrivalEvent arrival = new ArrivalEvent(
+                    currentTime,
+                    lathe,
+                    machineQueue,
+                    randomPart
+            );
+
+            engine.scheduleEvent(arrival);
+        }
+
+        System.out.println("\n--- Starting simulation ---");
+        engine.run();
+        System.out.println("--- Simulation finished ---\n");
+
         model.datasource.DatabaseConnection.terminate();
     }
 }
