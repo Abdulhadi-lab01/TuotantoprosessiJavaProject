@@ -10,8 +10,10 @@ package model.simulation;
  * FinishProcessingEvent simulates the completion of a part's processing and
  * manages the transition to the next part in the machine's queue.
  */
+import model.calculations.CalculationService;
 import model.entity.Machine;
 import model.entity.Part;
+import model.util.random.TimeRandomizing;
 
 public class FinishProcessingEvent extends Event {
 
@@ -28,6 +30,8 @@ public class FinishProcessingEvent extends Event {
 
     @Override
     public void process(SimulationEngine engine) {
+        CalculationService calculationService = new CalculationService();
+        TimeRandomizing timeRand = new TimeRandomizing(calculationService.calculate(part, machine).getMinTime(), calculationService.calculate(part, machine).getMaxTime());
 
         System.out.println("Time " + time + ": Part " + part.getName()
                 + " finished processing on " + machine.getName());
@@ -38,10 +42,10 @@ public class FinishProcessingEvent extends Event {
 
         if (queue.size() > 0) {
             Part nextPart = queue.peek();
-            //TODO FIX IT
-            //double processingTime = machine.getProcessingTime(nextPart);
-            //double finishTime = engine.getClock().getTime() + processingTime;
-            //engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, nextPart));
+
+            double processingTime = timeRand.getBinomial();
+            double finishTime = engine.getClock().getTime() + processingTime;
+            engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, nextPart));
         }
     }
 }

@@ -5,8 +5,10 @@ package model.simulation;
  * at the scheduled model.simulation time.
  */
 
+import model.calculations.CalculationService;
 import model.entity.Part;
 import model.entity.Machine;
+import model.util.random.TimeRandomizing;
 
 public class ArrivalEvent extends Event {
 
@@ -34,14 +36,16 @@ public class ArrivalEvent extends Event {
      */
     @Override
     public void process(SimulationEngine engine) {
+        CalculationService calculationService = new CalculationService();
+        TimeRandomizing timeRand = new TimeRandomizing(calculationService.calculate(part, machine).getMinTime(), calculationService.calculate(part, machine).getMaxTime());
         System.out.println("Time " + time + ": Part " + part.getName() + " arrived at machine " + machine.getName());
 
         queue.add(part);
-//TODO FIX IT
+
         if (queue.size() == 1) {
-            //double processingTime = machine.getProcessingTime(part);
-          //  double finishTime = engine.getClock().getTime() + processingTime;
-           // engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, part));
+            double processingTime = timeRand.getBinomial();
+            double finishTime = engine.getClock().getTime() + processingTime;
+            engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, part));
         }
     }
 }
