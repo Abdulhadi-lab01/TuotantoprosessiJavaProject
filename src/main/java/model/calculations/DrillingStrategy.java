@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;
@@ -15,7 +15,7 @@ public class DrillingStrategy implements ProcessingStrategy {
      *   – possible retraction cycles
      *   – operator actions (setup, repositioning)
      *
-     * For simulation purposes we assume ~2.5 minutes per hole.
+     * For model.simulation purposes we assume ~2.5 minutes per hole.
      *
      *      T_nominal = holes * 2.5 minutes
      *

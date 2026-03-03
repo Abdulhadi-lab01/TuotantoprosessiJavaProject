@@ -1,4 +1,4 @@
-package model.SP;
+package model.entity;
 
 import java.util.LinkedList;
 

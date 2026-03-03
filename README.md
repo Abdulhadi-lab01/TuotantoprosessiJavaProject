@@ -1,5 +1,5 @@
 # Tuotantoprosessi_JavaProj
-Metropolia Group Project - a simulation of the production process for electric motor shafts using Java.
+Metropolia Group Project - a model.simulation of the production process for electric motor shafts using Java.
 
 ## Database Setup
 

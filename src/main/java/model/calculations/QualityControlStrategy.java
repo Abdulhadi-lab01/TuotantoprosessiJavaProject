@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 public class QualityControlStrategy {
 }

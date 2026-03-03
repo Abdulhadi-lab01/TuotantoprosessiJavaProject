@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;

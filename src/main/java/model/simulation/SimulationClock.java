@@ -1,9 +1,9 @@
-package simulation;
+package model.simulation;
 
 /**
- * SimulationClock maintains and advances the simulation time,
- * supporting discrete-event simulation by providing the current time
- * and enabling control over simulation speed and step-by-step execution.
+ * SimulationClock maintains and advances the model.simulation time,
+ * supporting discrete-event model.simulation by providing the current time
+ * and enabling control over model.simulation speed and step-by-step execution.
  */
 
 public class SimulationClock {

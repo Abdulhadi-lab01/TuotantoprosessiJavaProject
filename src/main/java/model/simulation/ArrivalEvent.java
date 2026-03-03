@@ -1,8 +1,8 @@
-package simulation;
+package model.simulation;
 /**
- * ArrivalEvent represents the arrival of a new part into the simulation,
+ * ArrivalEvent represents the arrival of a new part into the model.simulation,
  * creating the part instance and directing it to its initial process node
- * at the scheduled simulation time.
+ * at the scheduled model.simulation time.
  */
 
 import model.entity.Part;
@@ -31,18 +31,18 @@ public class ArrivalEvent extends Event {
      * 3. If the queue has more than 1 part, the machine is busy,
      *    and the new part waits in the queue until previous parts finish processing.
      *
-     * @param engine the simulation engine controlling the events and simulation time
+     * @param engine the model.simulation engine controlling the events and model.simulation time
      */
     @Override
     public void process(SimulationEngine engine) {
         System.out.println("Time " + time + ": Part " + part.getName() + " arrived at machine " + machine.getName());
 
         queue.add(part);
-
+//TODO FIX IT
         if (queue.size() == 1) {
-            double processingTime = machine.getProcessingTime(part);
-            double finishTime = engine.getClock().getTime() + processingTime;
-            engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, part));
+            //double processingTime = machine.getProcessingTime(part);
+          //  double finishTime = engine.getClock().getTime() + processingTime;
+           // engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, part));
         }
     }
 }

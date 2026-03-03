@@ -1,7 +1,7 @@
-package simulation;
+package model.simulation;
 /**
  * FinishProcessingEvent represents the event when a part finishes processing
- * on a machine in the simulation. When this event is processed:
+ * on a machine in the model.simulation. When this event is processed:
  * 1. The part is removed from the machine's queue.
  * 2. The queue size is updated and printed.
  * 3. If there are more parts waiting in the queue, the next part
@@ -39,9 +39,10 @@ public class FinishProcessingEvent extends Event {
 
         if (queue.size() > 0) {
             Part nextPart = queue.peek();
-            double processingTime = machine.getProcessingTime(nextPart);
-            double finishTime = engine.getClock().getTime() + processingTime;
-            engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, nextPart));
+            //TODO FIX IT
+            //double processingTime = machine.getProcessingTime(nextPart);
+            //double finishTime = engine.getClock().getTime() + processingTime;
+            //engine.scheduleEvent(new FinishProcessingEvent(finishTime, machine, queue, nextPart));
         }
     }
 }

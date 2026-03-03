@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;
@@ -13,7 +13,7 @@ public class HeatingStrategy implements ProcessingStrategy {
      *   – full cycle (loading, positioning, heating, quenching, unloading):
      *       12–20 minutes depending on equipment
      *
-     * For simulation we assume:
+     * For model.simulation we assume:
      *      batchSize = 10
      *      baseCycleTime = 15 minutes per batch
      *

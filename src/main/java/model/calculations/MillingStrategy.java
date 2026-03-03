@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;
@@ -12,7 +12,7 @@ public class MillingStrategy implements ProcessingStrategy {
      *   The resulting time is scaled by a factor of 0.5 to reflect the use of
      *   modern high‑performance CNC equipment, optimized toolpaths and
      *   advanced machining technologies. This prevents excessive queue buildup
-     *   in the simulation while keeping relative complexity realistic.
+     *   in the model.simulation while keeping relative complexity realistic.
      */
 
     @Override

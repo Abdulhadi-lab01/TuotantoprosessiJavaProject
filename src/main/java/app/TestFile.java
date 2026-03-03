@@ -1,6 +1,6 @@
 package app;
 
-import model.Rado.TimeRandomaizing;
+import model.util.random.TimeRandomaizing;
 import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.dao.StatisticsDao;
@@ -8,9 +8,9 @@ import model.datasource.DatabaseInitializer;
 import model.entity.Machine;
 import model.entity.Part;
 import model.entity.QueueModel;
-import controller.statistics.SimulationStats;
-import simulation.ArrivalEvent;
-import simulation.SimulationEngine;
+import model.statistics.SimulationStats;
+import model.simulation.ArrivalEvent;
+import model.simulation.SimulationEngine;
 
 import java.util.List;
 import java.util.Random;
@@ -36,7 +36,7 @@ public class TestFile {
         List<Machine> machines = machineDao.getAllMachines();
 
         // Check calculation service
-        controller.calculations.CalculationService calculationService = new controller.calculations.CalculationService();
+        model.calculations.CalculationService calculationService = new model.calculations.CalculationService();
         Part testPart = partDao.getPart(1);
         Machine lathe = machineDao.getMachine(1);
         Machine mill = machineDao.getMachine(2);
@@ -68,7 +68,7 @@ public class TestFile {
             engine.scheduleEvent(arrival);
         }
 
-        System.out.println("\n--- Starting simulation ---");
+        System.out.println("\n--- Starting model.simulation ---");
         engine.run();
         System.out.println("--- Simulation finished ---\n");
 

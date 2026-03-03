@@ -1,4 +1,4 @@
-package controller.calculations;
+package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;
@@ -19,7 +19,7 @@ public class GrindingStrategy implements ProcessingStrategy {
      *   – spark‑out
      *   – wheel approach/withdrawal
      *
-     * For simulation purposes we assume:
+     * For model.simulation purposes we assume:
      *      timePerJournal = 3 minutes
      *
      *      T_nominal = num_journals * 3

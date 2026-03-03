@@ -1,4 +1,4 @@
-package model.Rado;
+package model.util.random;
 public class AcseptingRate {
     int[] distribution = {
             96, // 96% acceptance rate to get (Acsepting) as part state result

@@ -1,11 +1,11 @@
-package simulation;
+package model.simulation;
 
 import java.util.PriorityQueue;
 
 /**
- * SimulationEngine serves as the central controller of the simulation,
+ * SimulationEngine serves as the central controller of the model.simulation,
  * coordinating all events, managing the progression of parts through the production line,
- * and interacting with the SimulationClock and EventScheduler to execute the simulation logic.
+ * and interacting with the SimulationClock and EventScheduler to execute the model.simulation logic.
  */
 
 public class SimulationEngine {
@@ -13,7 +13,7 @@ public class SimulationEngine {
     // PriorityQueue is used to manage events in chronological order based on their scheduled time.
     private PriorityQueue<Event> eventQueue = new PriorityQueue<>();
 
-    // Singleton instance of SimulationClock to keep track of the current simulation time.
+    // Singleton instance of SimulationClock to keep track of the current model.simulation time.
     private SimulationClock clock = SimulationClock.getInstance();
 
     private int partCounter = 0;
@@ -23,7 +23,7 @@ public class SimulationEngine {
         return clock;
     }
 
-    // Method to generate unique part IDs for each new part created in the simulation.
+    // Method to generate unique part IDs for each new part created in the model.simulation.
     public int getNextPartId() {
         return ++partCounter;
     }
@@ -33,7 +33,7 @@ public class SimulationEngine {
         eventQueue.add(event);
     }
 
-    // Main method to run the simulation. It processes events in chronological order until the event queue is empty.
+    // Main method to run the model.simulation. It processes events in chronological order until the event queue is empty.
     public void run() {
         while (!eventQueue.isEmpty()) {
             Event event = eventQueue.poll();
@@ -46,7 +46,7 @@ public class SimulationEngine {
         System.out.println("Simulation finished at time " + clock.getTime());
     }
 
-    // Method to reset the simulation engine, clearing the event queue and resetting the clock and part counter.
+    // Method to reset the model.simulation engine, clearing the event queue and resetting the clock and part counter.
     public void reset() {
         clock.reset();
         eventQueue.clear();
