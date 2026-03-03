@@ -9,7 +9,7 @@ public class PartDao {
 
     public List<Part> getAllParts() {
         Connection conn = DatabaseConnection.getConnection();
-        String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, num_cams, num_holes, hardness_hrc FROM details";
+        String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, diff_coef, num_holes, hardness_hrc FROM details";
         List<Part> parts = new ArrayList<>();
 
         try {
@@ -21,11 +21,11 @@ public class PartDao {
                 int length = rs.getInt(2);
                 int diameter = rs.getInt(3);
                 int journals = rs.getInt(4);
-                int cams = rs.getInt(5);
+                double diff = rs.getDouble(5);
                 int holes = rs.getInt(6);
                 int hardness = rs.getInt(7);
 
-                Part p = new Part(name, length, diameter, journals, cams, holes, hardness);
+                Part p = new Part(name, length, diameter, journals, diff, holes, hardness);
                 parts.add(p);
             }
         } catch (SQLException e) {
@@ -38,13 +38,13 @@ public class PartDao {
 
     public Part getPart(int id) {
         Connection conn = DatabaseConnection.getConnection();
-        String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, num_cams, num_holes, hardness_hrc FROM details WHERE id=?";
+        String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, diff_coef, num_holes, hardness_hrc FROM details WHERE id=?";
 
         String name = null;
         int length = 0;
         int diameter = 0;
         int journals = 0;
-        int cams = 0;
+        double diff = 0.0;
         int holes = 0;
         int hardness = 0;
         int count = 0;
@@ -61,7 +61,7 @@ public class PartDao {
                 length = rs.getInt(2);
                 diameter = rs.getInt(3);
                 journals = rs.getInt(4);
-                cams = rs.getInt(5);
+                diff = rs.getDouble(5);
                 holes = rs.getInt(6);
                 hardness = rs.getInt(7);
             }
@@ -70,7 +70,7 @@ public class PartDao {
         }
 
         if (count==1) {
-            return new Part(name, length, diameter, journals, cams, holes, hardness);
+            return new Part(name, length, diameter, journals, diff, holes, hardness);
         }
         else {
             return null;

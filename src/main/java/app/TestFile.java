@@ -68,7 +68,7 @@ public class TestFile {
             engine.scheduleEvent(arrival);
         }
 
-        System.out.println("\n--- Starting model.simulation ---");
+        System.out.println("\n--- Starting simulation ---");
         engine.run();
         System.out.println("--- Simulation finished ---\n");
 

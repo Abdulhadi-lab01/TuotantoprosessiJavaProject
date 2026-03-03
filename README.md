@@ -1,7 +1,40 @@
 # Tuotantoprosessi_JavaProj
-Metropolia Group Project - a model.simulation of the production process for electric motor shafts using Java.
+Metropolia UAS group project: a simulation of the production process for electric motor shafts. 
+The application models manufacturing stages, performs technical calculations, stores results in 
+a relational database, and provides a foundation for future statistical visualization.
 
-## Database Setup
+The project is built with JavaFX, MariaDB, and a modular architecture. 
+Task management is organized via GitHub Projects (Kanban).
+
+## 🎯 Project Goals
+- simulate the manufacturing workflow of electric motor components
+- implement calculation logic and result processing
+- store simulation data in a relational database
+- provide a user interface for running simulations and viewing data
+- prepare the foundation for future analytics and visualization modules
+
+## ⚙️ Core Features
+- simulation of the production process
+- automatic database initialization
+- saving simulation results to MariaDB
+- data processing for further analysis
+- modular structure for future UI and statistics expansion
+
+## 🧱 Technologies Used
+- Java 17+
+- JavaFX
+- MariaDB
+- JDBC
+- Maven
+- GitHub Projects (Kanban)
+
+## Process Flow Diagram
+The following diagram illustrates the manufacturing workflow used in the simulation:
+
+![process.png](src/main/resources/img/process.png)
+
+
+## 🗄️ Database Setup
 
 The project uses MariaDB as the model.datasource engine.
 
