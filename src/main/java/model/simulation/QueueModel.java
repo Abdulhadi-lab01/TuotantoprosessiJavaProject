@@ -1,8 +1,10 @@
-package model.entity;
+package model.simulation;
 /**
  * QueueModel manages the waiting line of parts for a machine,
  * tracking queued parts, FIFO order, and relevant statistics such as average wait time.
  */
+import model.entity.Part;
+
 import java.util.LinkedList;
 
 public class QueueModel {

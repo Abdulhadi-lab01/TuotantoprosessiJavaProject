@@ -1,12 +1,12 @@
 package model.util.random;
 
 
-public class TimeRandomaizing {
+public class TimeRandomizing {
     private  double min;
     private double max;
 
     // Here we take the min time and the max time and we will randomize the time between them using a binomial distribution
-    public TimeRandomaizing(double min, double max) {
+    public TimeRandomizing(double min, double max) {
         this.min = min;
         this.max = max;
     }
@@ -25,9 +25,9 @@ public class TimeRandomaizing {
     }
 
     public static void main(String[] args) {
-        TimeRandomaizing timeRandomaizing = new TimeRandomaizing(10, 20);
+        TimeRandomizing timeRandomizing = new TimeRandomizing(10, 20);
         for (int i = 0; i < 10; i++) {
-            System.out.println(timeRandomaizing.getBinomial());
+            System.out.println(timeRandomizing.getBinomial());
         }
     }
 }

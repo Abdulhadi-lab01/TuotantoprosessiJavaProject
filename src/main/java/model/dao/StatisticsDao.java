@@ -1,6 +1,6 @@
 package model.dao;
 
-import controller.statistics.SimulationStats;
+import model.statistics.SimulationStats;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
