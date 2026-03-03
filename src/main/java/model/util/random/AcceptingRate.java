@@ -1,9 +1,9 @@
 package model.util.random;
-public class AcseptingRate {
+public class AcceptingRate {
     int[] distribution = {
-            96, // 96% acceptance rate to get (Acsepting) as part state result
+            96, // 96% acceptance rate to get (Accepting) as part state result
             98, //2% (ToTrash) as part state result
-            100 //2% (Resaicle) as part state result
+            100 //2% (Recycle) as part state result
 
     };
     public PartState getPartState() {
@@ -19,7 +19,7 @@ public class AcseptingRate {
     }
 
     public static void main(String[] args) {
-        AcseptingRate acseptingRate = new AcseptingRate();
+        AcceptingRate acseptingRate = new AcceptingRate();
         for (int i = 0; i < 100; i++) {
             System.out.println(acseptingRate.getPartState());
     }

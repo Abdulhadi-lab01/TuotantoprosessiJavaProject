@@ -11,7 +11,6 @@ package model.simulation;
  * manages the transition to the next part in the machine's queue.
  */
 import model.entity.Machine;
-import model.entity.QueueModel;
 import model.entity.Part;
 
 public class FinishProcessingEvent extends Event {

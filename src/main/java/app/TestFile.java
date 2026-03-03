@@ -1,13 +1,13 @@
 package app;
 
-import model.util.random.TimeRandomaizing;
+import model.util.random.TimeRandomizing;
 import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.dao.StatisticsDao;
 import model.datasource.DatabaseInitializer;
 import model.entity.Machine;
 import model.entity.Part;
-import model.entity.QueueModel;
+import model.simulation.QueueModel;
 import model.statistics.SimulationStats;
 import model.simulation.ArrivalEvent;
 import model.simulation.SimulationEngine;
@@ -48,7 +48,7 @@ public class TestFile {
         SimulationEngine engine = new SimulationEngine();
         QueueModel machineQueue = new QueueModel();
 
-        TimeRandomaizing timeRandom = new TimeRandomaizing(1, 5);
+        TimeRandomizing timeRandom = new TimeRandomizing(1, 5);
 
         double currentTime = 0.0;
         int totalParts = 50;

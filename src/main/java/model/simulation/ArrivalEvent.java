@@ -7,7 +7,6 @@ package model.simulation;
 
 import model.entity.Part;
 import model.entity.Machine;
-import model.entity.QueueModel;
 
 public class ArrivalEvent extends Event {
 
