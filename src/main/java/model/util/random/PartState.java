@@ -1,4 +1,4 @@
-package model.Rado;
+package model.util.random;
 
 public enum PartState {
     Accepting,
