@@ -7,11 +7,18 @@ import model.entity.Machine;
 import model.entity.Part;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Queue;
 
 public class ProcessEngine extends Engine {
     private List<Part> parts;
     private List<Machine> machines;
+
+    private Queue<Part> commonQueue = new LinkedList<>();     // Queue2
+    private Queue<Part> needMillingQueue = new LinkedList<>();    // Queue3
+    private Queue<Part> needDrillingQueue = new LinkedList<>();   // Queue4
+
 
     public ProcessEngine(IControllerMtoV controller) {
         super(controller);
@@ -104,38 +111,75 @@ public class ProcessEngine extends Engine {
 
                     String firstType = arrivingPart.getRouteTypes().get(0);
 
-                    ProcessingPoint firstPoint = chooseProcessingPoint(firstType);
-
+                    ProcessingPoint firstPoint = chooseProcessingPoint("Lathe");
                     firstPoint.addQueue(arrivingPart);
+
+                    if (!firstPoint.isReserved()) {
+                        firstPoint.beginService();
+                    }
 
                     eventList.add(new Event(EventType.ARRIVAL,
                             SimulationClock.getInstance().getTime() + 1, null));
                 }
                 break;
 
-
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
-
                 Part finishedPart = currentPoint.removeQueue();
+                String type = currentPoint.getMachine().getType();
+
+                if (type.equals("Lathe")) {
+                    commonQueue.add(finishedPart);
+                    tryStartMillingOrDrilling();
+                    break;
+                }
+
+                if (type.equals("Milling")) {
+                    finishedPart.setMillingDone(true);
+
+                    if (!finishedPart.isDrillingDone()) {
+
+                        needDrillingQueue.add(finishedPart);
+                        tryStartMillingOrDrilling();
+                    } else {
+
+                        sendToNextStage(finishedPart, "HeatTreatment");
+                    }
+                    break;
+                }
+
+                // REPLACED блок Drilling
+                if (type.equals("Drilling")) {
+                    finishedPart.setDrillingDone(true);
+
+                    if (!finishedPart.isMillingDone()) {
+
+                        needMillingQueue.add(finishedPart);
+                        tryStartMillingOrDrilling();
+                    } else {
+
+                        sendToNextStage(finishedPart, "HeatTreatment");
+                    }
+                    break;
+                }
+
 
                 Machine nextMachine = getNextMachine(finishedPart, currentPoint.getMachine());
 
                 if (nextMachine != null) {
-                    System.out.println( "ROUTING: Part " + finishedPart.getId() + " goes from " + currentPoint.getMachine().getName() + " to " + nextMachine.getName() );
                     ProcessingPoint nextPoint = chooseProcessingPoint(nextMachine.getType());
                     nextPoint.addQueue(finishedPart);
 
                     if (!nextPoint.isReserved()) {
                         nextPoint.beginService();
                     }
-
                 } else {
-                    System.out.println( "COMPLETE: Part " + finishedPart.getId() + " finished all operations at time " + SimulationClock.getInstance().getTime() );
+                    System.out.println("COMPLETE: Part " + finishedPart.getId() + " finished all operations at time " + SimulationClock.getInstance().getTime());
                     finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
                     finishedPart.reportResults();
                 }
                 break;
+
         }
     }
 
@@ -166,7 +210,6 @@ public class ProcessEngine extends Engine {
         return best;
     }
 
-
     private Machine getNextMachine(Part part, Machine currentMachine) {
         List<String> route = part.getRouteTypes();
         String currentType = currentMachine.getType();
@@ -182,4 +225,51 @@ public class ProcessEngine extends Engine {
         return chooseProcessingPoint(nextType).getMachine();
     }
 
+    private void tryStartMillingOrDrilling() {
+
+        startIfFree("Milling");
+        startIfFree("Drilling");
+    }
+
+    // REPLACED startIfFree
+    private void startIfFree(String type) {
+        List<ProcessingPoint> list = processingPointsByType.get(type);
+        if (list == null) return;
+
+        for (ProcessingPoint p : list) {
+            if (!p.isReserved()) {
+
+                Part next = null;
+
+                if (type.equals("Milling")) {
+                    if (!needMillingQueue.isEmpty()) {
+                        next = needMillingQueue.poll();
+                    } else if (!commonQueue.isEmpty()) {
+                        next = commonQueue.poll();
+                    }
+                } else if (type.equals("Drilling")) {
+                    if (!needDrillingQueue.isEmpty()) {
+                        next = needDrillingQueue.poll();
+                    } else if (!commonQueue.isEmpty()) {
+                        next = commonQueue.poll();
+                    }
+                }
+
+                if (next != null) {
+                    p.addQueue(next);
+                    p.beginService();
+                }
+            }
+        }
+    }
+
+
+    private void sendToNextStage(Part part, String nextType) {
+        ProcessingPoint nextPoint = chooseProcessingPoint(nextType);
+        nextPoint.addQueue(part);
+
+        if (!nextPoint.isReserved()) {
+            nextPoint.beginService();
+        }
+    }
 }

@@ -17,6 +17,8 @@ public class Part {
     private List<Machine> route;
     private List<String> routeTypes;
     private double finishTime;
+    private boolean millingDone = false;
+    private boolean drillingDone = false;
 
 
     public Part(String name, int length, int diameter, int journals, double diff, int holes, int hardness) {
@@ -73,6 +75,14 @@ public class Part {
     public double getFinishTime() {
         return finishTime;
     }
+
+    public boolean isMillingDone() { return millingDone; }
+
+    public boolean isDrillingDone() { return drillingDone; }
+
+    public void setMillingDone(boolean v) { millingDone = v; }
+
+    public void setDrillingDone(boolean v) { drillingDone = v; }
 
     public void reportResults() {
         System.out.println("Part " + name + " finished at time " + finishTime);
