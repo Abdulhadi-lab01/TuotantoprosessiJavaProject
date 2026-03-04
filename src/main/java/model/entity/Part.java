@@ -15,6 +15,7 @@ public class Part {
     private int hardness;
 
     private List<Machine> route;
+    private List<String> routeTypes;
     private double finishTime;
 
 
@@ -60,6 +61,10 @@ public class Part {
         this.route = route;
         return route;
     }
+
+    public void setRouteTypes(List<String> routeTypes) { this.routeTypes = routeTypes; }
+
+    public List<String> getRouteTypes() { return routeTypes; }
 
     public void setFinishTime(double time) {
         this.finishTime = time;
