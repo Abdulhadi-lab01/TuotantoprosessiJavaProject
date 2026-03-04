@@ -11,14 +11,23 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
 
+import static model.simulation.EventType.HEAT_TIMEOUT;
+
 public class ProcessEngine extends Engine {
     private List<Part> parts;
     private List<Machine> machines;
 
+    // Queues for Milling and Drilling
     private Queue<Part> commonQueue = new LinkedList<>();     // Queue2
     private Queue<Part> needMillingQueue = new LinkedList<>();    // Queue3
     private Queue<Part> needDrillingQueue = new LinkedList<>();   // Queue4
 
+    // Heating stage queues
+    private Queue<Part> heatQueue = new LinkedList<>();
+    private final int HEAT_BATCH_SIZE = 5;
+    private final double HEAT_MAX_WAIT = 60.0;
+    private Double heatQueueStartTime = null;
+    private List<Part> currentHeatBatch = new ArrayList<>();
 
     public ProcessEngine(IControllerMtoV controller) {
         super(controller);
@@ -38,10 +47,7 @@ public class ProcessEngine extends Engine {
             if (m.getType().equals("Lathe")) {
                 expanded.add(new Machine(m.getName() + " #1", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
                 expanded.add(new Machine(m.getName() + " #2", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-                expanded.add(new Machine(m.getName() + " #3", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-                expanded.add(new Machine(m.getName() + " #4", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-            }
-            else if (m.getType().equals("Milling")) {
+            } else if (m.getType().equals("Milling")) {
                 expanded.add(new Machine(m.getName() + " #1", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
                 expanded.add(new Machine(m.getName() + " #2", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
             } else {
@@ -101,15 +107,11 @@ public class ProcessEngine extends Engine {
 
     @Override
     protected void runEvent(Event e) {
-
         switch ((EventType) e.getType()) {
-
             case ARRIVAL:
 
                 Part arrivingPart = getNextPart();
                 if (arrivingPart != null) {
-
-                    String firstType = arrivingPart.getRouteTypes().get(0);
 
                     ProcessingPoint firstPoint = chooseProcessingPoint("Lathe");
                     firstPoint.addQueue(arrivingPart);
@@ -122,64 +124,90 @@ public class ProcessEngine extends Engine {
                             SimulationClock.getInstance().getTime() + 1, null));
                 }
                 break;
-
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
                 Part finishedPart = currentPoint.removeQueue();
                 String type = currentPoint.getMachine().getType();
 
+                // --- LATHE ---
                 if (type.equals("Lathe")) {
                     commonQueue.add(finishedPart);
                     tryStartMillingOrDrilling();
                     break;
                 }
 
+                // --- MILLING ---
                 if (type.equals("Milling")) {
                     finishedPart.setMillingDone(true);
 
-                    if (!finishedPart.isDrillingDone()) {
+                    System.out.println("AFTER MILLING: part " + finishedPart.getId() + " millingDone=" + finishedPart.isMillingDone() + " drillingDone=" + finishedPart.isDrillingDone());
 
+                    if (!finishedPart.isDrillingDone()) {
                         needDrillingQueue.add(finishedPart);
                         tryStartMillingOrDrilling();
                     } else {
-
-                        sendToNextStage(finishedPart, "HeatTreatment");
+                        enqueueHeat(finishedPart);
+                        tryStartMillingOrDrilling();
                     }
                     break;
                 }
 
-                // REPLACED блок Drilling
+                // --- DRILLING ---
                 if (type.equals("Drilling")) {
                     finishedPart.setDrillingDone(true);
 
-                    if (!finishedPart.isMillingDone()) {
+                    System.out.println("AFTER DRILLING: part " + finishedPart.getId() + " millingDone=" + finishedPart.isMillingDone() + " drillingDone=" + finishedPart.isDrillingDone());
 
+                    if (!finishedPart.isMillingDone()) {
                         needMillingQueue.add(finishedPart);
                         tryStartMillingOrDrilling();
                     } else {
-
-                        sendToNextStage(finishedPart, "HeatTreatment");
+                        enqueueHeat(finishedPart);
+                        tryStartMillingOrDrilling();
                     }
                     break;
                 }
 
-
-                Machine nextMachine = getNextMachine(finishedPart, currentPoint.getMachine());
-
-                if (nextMachine != null) {
-                    ProcessingPoint nextPoint = chooseProcessingPoint(nextMachine.getType());
-                    nextPoint.addQueue(finishedPart);
-
-                    if (!nextPoint.isReserved()) {
-                        nextPoint.beginService();
+                // --- HEAT TREATMENT ---
+                if (type.equals("HeatTreatment")) {
+                    if (currentHeatBatch.isEmpty()) {
+                        throw new RuntimeException("HeatTreatment finished but currentHeatBatch is empty");
                     }
-                } else {
-                    System.out.println("COMPLETE: Part " + finishedPart.getId() + " finished all operations at time " + SimulationClock.getInstance().getTime());
+                    for (Part p : currentHeatBatch) {
+                        sendToNextStage(p, "Grinding");
+                    }
+
+                    currentHeatBatch.clear();
+                    tryStartHeatTreatment();
+                    break;
+                }
+
+                // --- GRINDING ---
+                if (type.equals("Grinding")) {
+                    sendToNextStage(finishedPart, "QualityControl");
+                    break;
+                }
+
+                // --- QUALITY CONTROL ---
+                if (type.equals("QualityControl")) {
+                    System.out.println("COMPLETE: Part " + finishedPart.getId() +
+                            " finished all operations at time " + SimulationClock.getInstance().getTime());
                     finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
                     finishedPart.reportResults();
+                    break;
+                }
+
+                // --- ERROR ---
+                throw new RuntimeException("Unexpected machine type in FINISH: " + type);
+
+            case HEAT_TIMEOUT:
+
+                ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
+
+                if (!heatQueue.isEmpty() && !heatPoint.isReserved()) {
+                    startHeatBatch(heatPoint);
                 }
                 break;
-
         }
     }
 
@@ -272,4 +300,60 @@ public class ProcessEngine extends Engine {
             nextPoint.beginService();
         }
     }
+
+    private void enqueueHeat(Part part) {
+
+        if (heatQueue.isEmpty()) {
+            heatQueueStartTime = SimulationClock.getInstance().getTime();
+
+            eventList.add(new Event(
+                    HEAT_TIMEOUT,
+                    heatQueueStartTime + HEAT_MAX_WAIT,
+                    null
+            ));
+        }
+
+        heatQueue.add(part);
+
+        tryStartHeatTreatment();
+    }
+
+
+    private void tryStartHeatTreatment() {
+
+        ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
+
+        if (heatPoint.isReserved()) return;
+
+        double now = SimulationClock.getInstance().getTime();
+
+        if (heatQueue.size() >= HEAT_BATCH_SIZE) {
+            startHeatBatch(heatPoint);
+            return;
+        }
+        if (heatQueueStartTime != null && now - heatQueueStartTime >= HEAT_MAX_WAIT) {
+            startHeatBatch(heatPoint);
+        }
+    }
+
+    private void startHeatBatch(ProcessingPoint heatPoint) {
+
+        currentHeatBatch.clear();
+
+        while (!heatQueue.isEmpty() && currentHeatBatch.size() < HEAT_BATCH_SIZE) {
+            currentHeatBatch.add(heatQueue.poll());
+        }
+
+        heatQueueStartTime = null;
+
+        if (currentHeatBatch.isEmpty()) return;
+
+        Part leader = currentHeatBatch.get(0);
+        heatPoint.addQueue(leader);
+
+        if (!heatPoint.isReserved()) {
+            heatPoint.beginService();
+        }
+    }
+
 }

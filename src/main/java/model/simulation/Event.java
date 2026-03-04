@@ -1,5 +1,9 @@
 package model.simulation;
 
+import model.entity.Part;
+
+import java.util.List;
+
 public class Event implements Comparable<Event> {
     private ProcessingPoint point;
     private EventType type;
