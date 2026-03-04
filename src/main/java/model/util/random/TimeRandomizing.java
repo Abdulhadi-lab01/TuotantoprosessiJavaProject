@@ -10,24 +10,18 @@ public class TimeRandomizing {
         this.min = min;
         this.max = max;
     }
-    public double getBinomial() {
+    public double getBinominal() {
         double x = 0;
-        for(int i = 0; i < max; i++) {
-            if(Math.random() < 0.5)
-                // the 0.5 is the probability of success in each trial, you can adjust it to get different shapes of the distribution
-                x++;
+        for (int i = 0; i < max; i++) {
+            if (Math.random() < 0.5) x++;
         }
-        if (min > x) {
-            x = x / max * (max - min) + min;
-            //if the we get a value less than the min we will scale it to be between min and max
-        }
-        return x;
+        return min + (x / max) * (max - min);
     }
 
     public static void main(String[] args) {
         TimeRandomizing timeRandomizing = new TimeRandomizing(10, 20);
         for (int i = 0; i < 10; i++) {
-            System.out.println(timeRandomizing.getBinomial());
+            System.out.println(timeRandomizing.getBinominal());
         }
     }
 }

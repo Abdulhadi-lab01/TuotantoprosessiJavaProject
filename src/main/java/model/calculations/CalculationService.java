@@ -2,6 +2,7 @@ package model.calculations;
 
 import model.entity.Machine;
 import model.entity.Part;
+import model.util.random.TimeRandomizing;
 
 /*
  * Processing time in this simulator is based on an engineering-style
@@ -43,4 +44,15 @@ public class CalculationService {
             default -> throw new IllegalArgumentException("Unknown equipment type: " + type);
         };
     }
+
+    public double calculateProcessingTime(Part part, Machine machine) {
+        TimeRange range = calculate(part, machine);
+
+        double min = range.getMinTime();
+        double max = range.getMaxTime();
+
+        TimeRandomizing random = new TimeRandomizing(min, max);
+        return random.getBinominal();
+    }
+
 }

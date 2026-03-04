@@ -7,10 +7,7 @@ import model.dao.StatisticsDao;
 import model.datasource.DatabaseInitializer;
 import model.entity.Machine;
 import model.entity.Part;
-import model.simulation.QueueModel;
 import model.statistics.SimulationStats;
-import model.simulation.ArrivalEvent;
-import model.simulation.SimulationEngine;
 
 import java.util.List;
 import java.util.Random;
@@ -45,32 +42,6 @@ public class TestFile {
         Machine grind = machineDao.getMachine(5);
         Machine qc = machineDao.getMachine(6);
 
-        SimulationEngine engine = new SimulationEngine();
-        QueueModel machineQueue = new QueueModel();
-
-        TimeRandomizing timeRandom = new TimeRandomizing(1, 5);
-
-        double currentTime = 0.0;
-        int totalParts = 50;
-        for (int i = 0; i < totalParts; i++) {
-            Part randomPart = parts.get(new Random().nextInt(parts.size()));
-
-            double interArrivalTime = timeRandom.getBinomial();
-            currentTime += interArrivalTime;
-
-            ArrivalEvent arrival = new ArrivalEvent(
-                    currentTime,
-                    lathe,
-                    machineQueue,
-                    randomPart
-            );
-
-            engine.scheduleEvent(arrival);
-        }
-
-        System.out.println("\n--- Starting simulation ---");
-        engine.run();
-        System.out.println("--- Simulation finished ---\n");
 
         // Save the stats to the database
         statDao.save(stats);

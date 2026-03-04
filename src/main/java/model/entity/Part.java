@@ -1,7 +1,11 @@
 package model.entity;
 
+import java.util.List;
+
+
 public class Part {
-    private static int id = 0;
+    private static int counter = 0;
+    private int id;
     private String name;
     private int length;
     private int diameter;
@@ -9,6 +13,10 @@ public class Part {
     private double diff;
     private int holes;
     private int hardness;
+
+    private List<Machine> route;
+    private double finishTime;
+
 
     public Part(String name, int length, int diameter, int journals, double diff, int holes, int hardness) {
         this.name = name;
@@ -18,7 +26,7 @@ public class Part {
         this.diff = diff;
         this.holes = holes;
         this.hardness = hardness;
-        this.id++;
+        this.id = counter++;
     }
 
     // Getters
@@ -44,5 +52,25 @@ public class Part {
     public int getHardness() {
         return hardness;}
 
+    public List<Machine> getRoute() {
+        return route;
+    }
+
+    public List<Machine> setRoute(List<Machine> route) {
+        this.route = route;
+        return route;
+    }
+
+    public void setFinishTime(double time) {
+        this.finishTime = time;
+    }
+
+    public double getFinishTime() {
+        return finishTime;
+    }
+
+    public void reportResults() {
+        System.out.println("Part " + name + " finished at time " + finishTime);
+    }
 }
 
