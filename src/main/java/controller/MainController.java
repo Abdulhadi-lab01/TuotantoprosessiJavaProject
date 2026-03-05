@@ -34,4 +34,37 @@ public class MainController implements IControllerMtoV, IControllerVtoM {
     public int getPartAmount(){
         return 1000;
     }
+
+    @Override
+    public int getLatheCount() { return 2; }
+
+    @Override
+    public int getMillingCount() { return 3; }
+
+    @Override
+    public int getDrillingCount() { return 1; }
+
+    @Override
+    public int getGrindingCount() { return 1; }
+
+    @Override
+    public int getHeatTreatmentCount() { return 1; }
+
+    @Override
+    public int getQualityControlCount() { return 1; }
+
+    public int getMachineCountForType(String type) {
+        return switch (type) {
+            case "Lathe" -> getLatheCount();
+            case "Milling" -> getMillingCount();
+            case "Drilling" -> getDrillingCount();
+            case "Grinding" -> getGrindingCount();
+            case "HeatTreatment" -> 1;
+            case "QualityControl" -> 1;
+            default -> 1;
+        };
+    }
+
+
+
 }

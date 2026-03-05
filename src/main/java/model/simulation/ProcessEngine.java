@@ -50,13 +50,34 @@ public class ProcessEngine extends Engine {
         PartDao partDao = new PartDao();
         MachineDao machineDao = new MachineDao();
         machines = machineDao.getAllMachines();
-        System.out.println("=== RAW MACHINES FROM DB ===");
         for (Machine m : machines) {
-            System.out.println(m.getName() + " (" + m.getType() + ")");
-        }
-        System.out.println("============================");
 
-        List<Machine> expanded = new ArrayList<>();
+            int count = controller.getMachineCountForType(m.getType());
+
+            for (int i = 1; i <= count; i++) {
+
+                Machine copy = new Machine(
+                        m.getName() + " #" + i,
+                        m.getType(),
+                        m.getSpeed(),
+                        m.getFeed(),
+                        m.getDepth(),
+                        m.getPower(),
+                        m.getEfficiency()
+                );
+
+                ProcessingPoint point = new ProcessingPoint(null, copy, eventList, EventType.FINISH);
+
+                processingPointsByType
+                        .computeIfAbsent(m.getType(), t -> new ArrayList<>())
+                        .add(point);
+
+                allProcessingPoints.add(point);
+            }
+        }
+
+
+        /*List<Machine> expanded = new ArrayList<>();
 
         for (Machine m : machines) {
             if (m.getType().equals("Lathe")) {
@@ -70,7 +91,7 @@ public class ProcessEngine extends Engine {
             }
         }
 
-        machines = expanded;
+        machines = expanded;*/
 
         Part template = partDao.getPart(1);
         template.setRouteTypes(List.of(
@@ -109,14 +130,14 @@ public class ProcessEngine extends Engine {
 
     @Override
     protected void initialization() {
-        for (Machine m : machines) {
+        /*for (Machine m : machines) {
             ProcessingPoint point = new ProcessingPoint(null, m, eventList, EventType.FINISH);
             processingPointsByType .computeIfAbsent(
                     m.getType(), t -> new ArrayList<>())
                     .add(point);
 
             allProcessingPoints.add(point);
-        }
+        }*/
 
         System.out.println("=== MACHINE CONFIGURATION ===");
         for (String type : processingPointsByType.keySet()) {
