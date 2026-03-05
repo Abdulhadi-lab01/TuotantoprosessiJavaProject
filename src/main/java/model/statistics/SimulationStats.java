@@ -3,6 +3,8 @@ package model.statistics;
 import controller.MainController;
 import model.entity.Part;
 import model.simulation.ProcessEngine;
+import model.simulation.ProcessingPoint;
+import model.simulation.SimulationClock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,7 +74,36 @@ public class SimulationStats {
 
     // In a real implementation, this would return a JSON string representing the station statistics based on the model.simulation data
     public String getStationStatsJson() {
-        return "{\"Station1\": {\"utilization\": 0.8, \"avgCycleTime\": 5.0}, \"Station2\": {\"utilization\": 0.6, \"avgCycleTime\": 7.0}}";
+        List<ProcessingPoint> points = engine.getAllProcessingPoints();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{");
+
+        double totalSimTime = SimulationClock.getInstance().getTime();
+
+        int index = 0;
+        for (ProcessingPoint point : points) {
+
+            String name = point.getMachine().getName();
+            double utilization = point.getTotalActualTime() / totalSimTime;
+            double efficiency = point.getTotalActualTime() == 0 ? 0 :
+                    point.getTotalIdealTime() / point.getTotalActualTime();
+            int count = point.getProcessedParts();
+
+            sb.append("\"").append(name).append("\": {")
+                    .append("\"utilization\": ").append(utilization).append(", ")
+                    .append("\"efficiency\": ").append(efficiency).append(", ")
+                    .append("\"processedParts\": ").append(count)
+                    .append("}");
+
+            if (index < points.size() - 1) {
+                sb.append(", ");
+            }
+            index++;
+        }
+
+        sb.append("}");
+        return sb.toString();
     }
 
 }

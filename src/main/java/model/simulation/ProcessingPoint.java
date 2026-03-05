@@ -17,6 +17,9 @@ public class ProcessingPoint {
     private double busyTime = 0.0;
     private double lastStartTime = 0.0;
 
+    private double totalActualTime = 0.0;
+    private double totalIdealTime = 0.0;
+    private int processedParts = 0;
 
     public ProcessingPoint(Part initialPart, Machine machine, EventList eventList, EventType finishEventType) {
         this.machine = machine;
@@ -65,6 +68,10 @@ public class ProcessingPoint {
 
     }
 
+    public void incrementProcessedParts() {
+        processedParts++;
+    }
+
     public Machine getMachine() {
         return machine;
     }
@@ -81,8 +88,23 @@ public class ProcessingPoint {
         return lastStartTime;
     }
 
-    public void addBusyTime(double dt) {
-        busyTime += dt;
+    public void addBusyTime(double t) {
+        totalActualTime += t;
+    }
+
+    public void addIdealTime(double t) {
+        totalIdealTime += t;
+    }
+
+    public int getProcessedParts() { return processedParts; }
+
+    public double getTotalActualTime() { return totalActualTime; }
+
+    public double getTotalIdealTime() { return totalIdealTime; }
+
+    public double getMachineEfficiency() {
+        if (totalActualTime == 0) return 0;
+        return totalIdealTime / totalActualTime;
     }
 
     public double getBusyTime() { return busyTime; }

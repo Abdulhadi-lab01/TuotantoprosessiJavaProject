@@ -41,6 +41,9 @@ public class ProcessEngine extends Engine {
     private List<Part> recycledParts = new ArrayList<>();
     private AcceptingRate acceptingRate = new AcceptingRate();
 
+    private List<ProcessingPoint> allProcessingPoints = new ArrayList<>();
+
+
     private ProcessEngine(MainController controller) {
         super(controller);
 
@@ -107,9 +110,12 @@ public class ProcessEngine extends Engine {
     @Override
     protected void initialization() {
         for (Machine m : machines) {
-            processingPointsByType
-                    .computeIfAbsent(m.getType(), t -> new ArrayList<>())
-                    .add(new ProcessingPoint(null, m, eventList, EventType.FINISH));
+            ProcessingPoint point = new ProcessingPoint(null, m, eventList, EventType.FINISH);
+            processingPointsByType .computeIfAbsent(
+                    m.getType(), t -> new ArrayList<>())
+                    .add(point);
+
+            allProcessingPoints.add(point);
         }
 
         System.out.println("=== MACHINE CONFIGURATION ===");
@@ -150,7 +156,15 @@ public class ProcessEngine extends Engine {
                 Part finishedPart = currentPoint.removeQueue();
 
                 double now = SimulationClock.getInstance().getTime();
-                currentPoint.addBusyTime(now - currentPoint.getLastStartTime());
+                double actual = now - currentPoint.getLastStartTime();
+                currentPoint.addBusyTime(actual);
+
+                CalculationService calc = new CalculationService();
+                double ideal = calc.calculateIdealProcessingTime(finishedPart, currentPoint.getMachine());
+                currentPoint.addIdealTime(ideal);
+                currentPoint.incrementProcessedParts();
+
+                System.out.println("MACHINE STATS: " + currentPoint.getMachine().getName() + " actual=" + actual + " ideal=" + ideal);
 
                 String type = currentPoint.getMachine().getType();
 
@@ -262,14 +276,14 @@ public class ProcessEngine extends Engine {
                             sendToNextStage(finishedPart, "Grinding");
                             break;
                     }
-                    double actual = finishedPart.getFinishTime() - finishedPart.getStartTime();
-                    double ideal = getIdealFlowTime(finishedPart);
+                    double actualStat = finishedPart.getFinishTime() - finishedPart.getStartTime();
+                    double idealStat = getIdealFlowTime(finishedPart);
 
                     System.out.println("=== PART FINISHED ===");
                     System.out.println("Start: " + finishedPart.getStartTime());
                     System.out.println("Finish: " + finishedPart.getFinishTime());
-                    System.out.println("Actual time: " + actual);
-                    System.out.println("Ideal time: " + ideal);
+                    System.out.println("Actual time: " + actualStat);
+                    System.out.println("Ideal time: " + idealStat);
                     System.out.println("Ratio (ideal/actual): " + (ideal / actual));
                     System.out.println("======================");
 
@@ -462,6 +476,10 @@ public class ProcessEngine extends Engine {
 
     public List<Part> getScrappedParts() {
         return scrappedParts;
+    }
+
+    public List<ProcessingPoint> getAllProcessingPoints() {
+        return allProcessingPoints;
     }
 
 }
