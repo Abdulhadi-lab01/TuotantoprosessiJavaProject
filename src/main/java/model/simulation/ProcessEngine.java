@@ -1,6 +1,7 @@
 package model.simulation;
 
-import controller.IControllerMtoV;
+import controller.MainController;
+import model.calculations.CalculationService;
 import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.entity.Machine;
@@ -16,8 +17,11 @@ import java.util.Queue;
 import static model.simulation.EventType.HEAT_TIMEOUT;
 
 public class ProcessEngine extends Engine {
+    private static ProcessEngine instance;
+
     private List<Part> parts;
     private List<Machine> machines;
+    private int scrapSize = 0;
 
     // Queues for Milling and Drilling
     private Queue<Part> commonQueue = new LinkedList<>();     // Queue2
@@ -37,7 +41,7 @@ public class ProcessEngine extends Engine {
     private List<Part> recycledParts = new ArrayList<>();
     private AcceptingRate acceptingRate = new AcceptingRate();
 
-    public ProcessEngine(IControllerMtoV controller) {
+    private ProcessEngine(MainController controller) {
         super(controller);
 
         PartDao partDao = new PartDao();
@@ -77,7 +81,7 @@ public class ProcessEngine extends Engine {
 
 
         parts = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < controller.getPartAmount(); i++) {
             Part p = new Part(
                     template.getName(),
                     template.getLength(),
@@ -91,6 +95,14 @@ public class ProcessEngine extends Engine {
             parts.add(p);
         }
     }
+
+    public static ProcessEngine getInstance(MainController controller) {
+        if (instance == null) {
+            instance = new ProcessEngine(controller);
+        }
+        return instance;
+    }
+
 
     @Override
     protected void initialization() {
@@ -120,6 +132,7 @@ public class ProcessEngine extends Engine {
 
                 Part arrivingPart = getNextPart();
                 if (arrivingPart != null) {
+                    arrivingPart.setStartTime(SimulationClock.getInstance().getTime());
 
                     ProcessingPoint firstPoint = chooseProcessingPoint("Lathe");
                     firstPoint.addQueue(arrivingPart);
@@ -135,6 +148,10 @@ public class ProcessEngine extends Engine {
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
                 Part finishedPart = currentPoint.removeQueue();
+
+                double now = SimulationClock.getInstance().getTime();
+                currentPoint.addBusyTime(now - currentPoint.getLastStartTime());
+
                 String type = currentPoint.getMachine().getType();
 
                 // --- LATHE ---
@@ -245,6 +262,17 @@ public class ProcessEngine extends Engine {
                             sendToNextStage(finishedPart, "Grinding");
                             break;
                     }
+                    double actual = finishedPart.getFinishTime() - finishedPart.getStartTime();
+                    double ideal = getIdealFlowTime(finishedPart);
+
+                    System.out.println("=== PART FINISHED ===");
+                    System.out.println("Start: " + finishedPart.getStartTime());
+                    System.out.println("Finish: " + finishedPart.getFinishTime());
+                    System.out.println("Actual time: " + actual);
+                    System.out.println("Ideal time: " + ideal);
+                    System.out.println("Ratio (ideal/actual): " + (ideal / actual));
+                    System.out.println("======================");
+
 
                     break;
                 }
@@ -264,12 +292,13 @@ public class ProcessEngine extends Engine {
     }
 
     @Override
-    protected void results() {
+    public void results() {
         controller.showEndTime(SimulationClock.getInstance().getTime());
         System.out.println("=== QUALITY CONTROL SUMMARY ===");
         System.out.println("Accepted parts: " + acceptedParts.size());
         System.out.println("Rejected (trash): " + scrappedParts.size());
         System.out.println("Recycled (reworked): " + recycledParts.size());
+
     }
 
     private Part getNextPart() {
@@ -403,5 +432,36 @@ public class ProcessEngine extends Engine {
         }
     }
 
+    public double getIdealFlowTime(Part part) {
+        CalculationService calc = new CalculationService();
+        double sum = 0.0;
+
+        for (String type : part.getRouteTypes()) {
+            Machine machine = processingPointsByType
+                    .get(type)
+                    .get(0)
+                    .getMachine();
+
+            sum += calc.calculateIdealProcessingTime(part, machine);
+        }
+
+        return sum;
+    }
+
+    public int getScrapSize() {
+        return scrappedParts.size();
+    }
+
+    public int getAllParts() {
+        return controller.getPartAmount();
+    }
+
+    public List<Part> getAcceptedParts() {
+        return acceptedParts;
+    }
+
+    public List<Part> getScrappedParts() {
+        return scrappedParts;
+    }
 
 }

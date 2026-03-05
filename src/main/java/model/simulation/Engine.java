@@ -1,23 +1,25 @@
 package model.simulation;
 
 import controller.IControllerMtoV;
+import controller.MainController;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 
-public abstract class Engine extends Thread {  // NEW DEFINITIONS
+public abstract class Engine extends Thread {
+    private Thread simulationThread;
     private double simulationTime = 0;	// time when the simulation will be stopped
     private long delay = 0;
     private SimulationClock clock;				// in order to simplify the code (clock.getClock() instead Clock.getInstance().getClock())
 
     protected EventList eventList;
     protected Map<String, List<ProcessingPoint>> processingPointsByType = new HashMap<>();
-    protected IControllerMtoV controller; // NEW
+    protected MainController controller; // NEW
 
     public Engine(IControllerMtoV controller) {	// NEW
-        this.controller = controller;  			// NEW
+        this.controller = (MainController) controller;  			// NEW
         clock = SimulationClock.getInstance();
         eventList = new EventList();
         /* Service Points are created in simu.model-package's class who is inheriting the Engine class */
@@ -35,6 +37,12 @@ public abstract class Engine extends Thread {  // NEW DEFINITIONS
         return delay;
     }
 
+    public void start() {
+        simulationThread = new Thread(this::run);
+        simulationThread.start();
+    }
+
+
     public void run() {
         initialization(); // creating, e.g., the first event
 
@@ -49,6 +57,16 @@ public abstract class Engine extends Thread {  // NEW DEFINITIONS
 
 
         results();
+    }
+
+    public void waitUntilFinished() {
+        try {
+            if (simulationThread != null) {
+                simulationThread.join();
+            }
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
     }
 
     private void runBEvents() {
@@ -121,4 +139,5 @@ public abstract class Engine extends Thread {  // NEW DEFINITIONS
     protected abstract void initialization(); 	// Defined in simu.model-package's class who is inheriting the Engine class
     protected abstract void runEvent(Event t);	// Defined in simu.model-package's class who is inheriting the Engine class
     protected abstract void results(); 			// Defined in simu.model-package's class who is inheriting the Engine class
+
 }

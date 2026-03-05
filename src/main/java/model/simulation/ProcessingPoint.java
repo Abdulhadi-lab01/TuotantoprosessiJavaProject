@@ -14,6 +14,10 @@ public class ProcessingPoint {
     private EventList eventList;
     private EventType finishEventType;
 
+    private double busyTime = 0.0;
+    private double lastStartTime = 0.0;
+
+
     public ProcessingPoint(Part initialPart, Machine machine, EventList eventList, EventType finishEventType) {
         this.machine = machine;
         this.eventList = eventList;
@@ -46,6 +50,7 @@ public class ProcessingPoint {
 
     public void beginService() {
         reserved = true;
+        lastStartTime = SimulationClock.getInstance().getTime();
 
         Part currentPart = queue.peekFirst();
 
@@ -71,4 +76,14 @@ public class ProcessingPoint {
     public int getQueueSize() {
         return queue.size();
     }
+
+    public double getLastStartTime() {
+        return lastStartTime;
+    }
+
+    public void addBusyTime(double dt) {
+        busyTime += dt;
+    }
+
+    public double getBusyTime() { return busyTime; }
 }

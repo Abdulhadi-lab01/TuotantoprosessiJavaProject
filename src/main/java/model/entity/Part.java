@@ -16,6 +16,8 @@ public class Part {
 
     private List<Machine> route;   //not needed
     private List<String> routeTypes;
+
+    private double startTime;
     private double finishTime;
     private boolean millingDone = false;
     private boolean drillingDone = false;
@@ -79,6 +81,14 @@ public class Part {
 
     public void setRecycled(boolean recycled) {
         this.wasRecycled = recycled;
+    }
+
+    public double getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(double startTime) {
+        this.startTime = startTime;
     }
 
     public double getFinishTime() {

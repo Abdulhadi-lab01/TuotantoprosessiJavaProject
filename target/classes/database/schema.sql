@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS statistics (
     id SERIAL PRIMARY KEY,
     date TIMESTAMP NOT NULL DEFAULT NOW(),
     parts_count INT NOT NULL,
+    scrap_count INT NOT NULL,
     avg_total_time DOUBLE PRECISION,
     efficiency DOUBLE PRECISION,
     equipment_stats JSON NOT NULL

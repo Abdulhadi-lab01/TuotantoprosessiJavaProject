@@ -55,4 +55,10 @@ public class CalculationService {
         return random.getBinominal();
     }
 
+    public double calculateIdealProcessingTime(Part part, Machine machine) {
+        TimeRange range = calculate(part, machine);
+        return (range.getMinTime() + range.getMaxTime()) / 2.0;
+    }
+
+
 }

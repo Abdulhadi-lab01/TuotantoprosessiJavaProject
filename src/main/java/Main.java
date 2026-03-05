@@ -10,17 +10,31 @@
  */
 
 import controller.MainController;
+import model.dao.StatisticsDao;
+import model.datasource.DatabaseInitializer;
 import model.simulation.ProcessEngine;
 import model.simulation.Trace;
+import model.statistics.SimulationStats;
 
 public class Main { // Simulator using Java FX
     public static void main(String args[]) {
         //SimulatorGUI.main(args);
         Trace.setTraceLevel(Trace.Level.INFO);
         MainController mc = new MainController();
-        ProcessEngine engine = new ProcessEngine(mc);
+        ProcessEngine engine = ProcessEngine.getInstance(mc);
+
+        StatisticsDao statDao = new StatisticsDao();
+        DatabaseInitializer.initialize();
+        System.out.println("Application started.");
 
         engine.setSimulationTime(10000);
         engine.start();
+        engine.waitUntilFinished();
+
+        SimulationStats stats = new SimulationStats(engine);
+        // Save the stats to the database
+        statDao.save(stats);
+
+        model.datasource.DatabaseConnection.terminate();
     }
 }
