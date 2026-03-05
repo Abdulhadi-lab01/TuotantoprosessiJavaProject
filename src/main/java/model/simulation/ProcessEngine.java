@@ -5,6 +5,8 @@ import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.entity.Machine;
 import model.entity.Part;
+import model.util.random.AcceptingRate;
+import model.util.random.PartState;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -28,6 +30,12 @@ public class ProcessEngine extends Engine {
     private final double HEAT_MAX_WAIT = 60.0;
     private Double heatQueueStartTime = null;
     private List<Part> currentHeatBatch = new ArrayList<>();
+
+    // Quality Control stage queues
+    private List<Part> acceptedParts = new ArrayList<>();
+    private List<Part> scrappedParts = new ArrayList<>();
+    private List<Part> recycledParts = new ArrayList<>();
+    private AcceptingRate acceptingRate = new AcceptingRate();
 
     public ProcessEngine(IControllerMtoV controller) {
         super(controller);
@@ -69,7 +77,7 @@ public class ProcessEngine extends Engine {
 
 
         parts = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 1000; i++) {
             Part p = new Part(
                     template.getName(),
                     template.getLength(),
@@ -190,10 +198,43 @@ public class ProcessEngine extends Engine {
 
                 // --- QUALITY CONTROL ---
                 if (type.equals("QualityControl")) {
-                    System.out.println("COMPLETE: Part " + finishedPart.getId() +
-                            " finished all operations at time " + SimulationClock.getInstance().getTime());
-                    finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
-                    finishedPart.reportResults();
+
+                    PartState state;
+
+                    if (finishedPart.wasRecycled()) {
+                        state = acceptingRate.getPartState();
+                        if (state == PartState.Recycle) {
+                            state = PartState.Accepting;
+                        }
+                    } else {
+                        state = acceptingRate.getPartState();
+                    }
+
+                    switch (state) {
+
+                        case Accepting:
+                            acceptedParts.add(finishedPart);
+                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " ACCEPTED");
+                            finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
+                            finishedPart.reportResults();
+                            break;
+
+                        case ToTrash:
+                            scrappedParts.add(finishedPart);
+                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " REJECTED (TRASH)");
+                            finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
+                            finishedPart.reportResults();
+                            break;
+
+                        case Recycle:
+                            recycledParts.add(finishedPart);
+                            finishedPart.setRecycled(true); // помечаем, что деталь уже переработана
+                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " SENT TO REWORK");
+
+                            sendToNextStage(finishedPart, "Grinding");
+                            break;
+                    }
+
                     break;
                 }
 
@@ -214,6 +255,10 @@ public class ProcessEngine extends Engine {
     @Override
     protected void results() {
         controller.showEndTime(SimulationClock.getInstance().getTime());
+        System.out.println("=== QUALITY CONTROL SUMMARY ===");
+        System.out.println("Accepted parts: " + acceptedParts.size());
+        System.out.println("Rejected (trash): " + scrappedParts.size());
+        System.out.println("Recycled (reworked): " + recycledParts.size());
     }
 
     private Part getNextPart() {

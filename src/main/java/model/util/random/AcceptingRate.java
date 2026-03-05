@@ -1,7 +1,7 @@
 package model.util.random;
 public class AcceptingRate {
     int[] distribution = {
-            96, // 96% acceptance rate to get (Accepting) as part state result
+            97, // 96% acceptance rate to get (Accepting) as part state result
             98, //2% (ToTrash) as part state result
             100 //2% (Recycle) as part state result
 

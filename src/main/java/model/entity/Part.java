@@ -14,12 +14,12 @@ public class Part {
     private int holes;
     private int hardness;
 
-    private List<Machine> route;
+    private List<Machine> route;   //not needed
     private List<String> routeTypes;
     private double finishTime;
     private boolean millingDone = false;
     private boolean drillingDone = false;
-
+    private boolean wasRecycled = false;
 
     public Part(String name, int length, int diameter, int journals, double diff, int holes, int hardness) {
         this.name = name;
@@ -55,6 +55,7 @@ public class Part {
     public int getHardness() {
         return hardness;}
 
+    /* not needed
     public List<Machine> getRoute() {
         return route;
     }
@@ -62,7 +63,7 @@ public class Part {
     public List<Machine> setRoute(List<Machine> route) {
         this.route = route;
         return route;
-    }
+    }*/
 
     public void setRouteTypes(List<String> routeTypes) { this.routeTypes = routeTypes; }
 
@@ -70,6 +71,14 @@ public class Part {
 
     public void setFinishTime(double time) {
         this.finishTime = time;
+    }
+
+    public boolean wasRecycled() {
+        return wasRecycled;
+    }
+
+    public void setRecycled(boolean recycled) {
+        this.wasRecycled = recycled;
     }
 
     public double getFinishTime() {
