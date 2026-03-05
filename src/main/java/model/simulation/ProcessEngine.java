@@ -238,21 +238,6 @@ public class ProcessEngine extends Engine {
         return best;
     }
 
-    private Machine getNextMachine(Part part, Machine currentMachine) {
-        List<String> route = part.getRouteTypes();
-        String currentType = currentMachine.getType();
-        int index = route.indexOf(currentType);
-
-        if (index == -1) {
-            throw new RuntimeException("Current machine type not found in route: " + currentType);
-        }
-
-        if (index == route.size() - 1) return null;
-
-        String nextType = route.get(index + 1);
-        return chooseProcessingPoint(nextType).getMachine();
-    }
-
     private void tryStartMillingOrDrilling() {
 
         startIfFree("Milling");
