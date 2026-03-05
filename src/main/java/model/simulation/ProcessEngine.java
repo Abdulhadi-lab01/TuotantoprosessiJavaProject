@@ -77,7 +77,7 @@ public class ProcessEngine extends Engine {
 
 
         parts = new ArrayList<>();
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 10; i++) {
             Part p = new Part(
                     template.getName(),
                     template.getLength(),
@@ -178,9 +178,19 @@ public class ProcessEngine extends Engine {
 
                 // --- HEAT TREATMENT ---
                 if (type.equals("HeatTreatment")) {
+
                     if (currentHeatBatch.isEmpty()) {
                         throw new RuntimeException("HeatTreatment finished but currentHeatBatch is empty");
                     }
+
+                    System.out.print("HEAT BATCH COMPLETE at time "
+                            + SimulationClock.getInstance().getTime()
+                            + ": parts ");
+                    for (Part p : currentHeatBatch) {
+                        System.out.print(p.getId() + " ");
+                    }
+                    System.out.println();
+
                     for (Part p : currentHeatBatch) {
                         sendToNextStage(p, "Grinding");
                     }
@@ -189,6 +199,7 @@ public class ProcessEngine extends Engine {
                     tryStartHeatTreatment();
                     break;
                 }
+
 
                 // --- GRINDING ---
                 if (type.equals("Grinding")) {
@@ -376,7 +387,13 @@ public class ProcessEngine extends Engine {
 
         heatQueueStartTime = null;
 
-        if (currentHeatBatch.isEmpty()) return;
+        System.out.print("HEAT BATCH START at time "
+                + SimulationClock.getInstance().getTime()
+                + ": parts ");
+        for (Part p : currentHeatBatch) {
+            System.out.print(p.getId() + " ");
+        }
+        System.out.println();
 
         Part leader = currentHeatBatch.get(0);
         heatPoint.addQueue(leader);
@@ -385,5 +402,6 @@ public class ProcessEngine extends Engine {
             heatPoint.beginService();
         }
     }
+
 
 }
