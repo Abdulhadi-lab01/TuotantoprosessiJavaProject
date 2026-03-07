@@ -16,7 +16,7 @@ public class QualityControlQueueManager {
         queue.add(part);
     }
 
-    public Part poll() {
+    public Part dequeue() {
         Part p = queue.poll();
         if (p != null) {
             System.out.println("QC_QUEUE OUT: Part " + p.getId() +

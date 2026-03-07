@@ -17,24 +17,33 @@ import model.simulation.Trace;
 import model.statistics.SimulationStats;
 
 public class Main { // Simulator using Java FX
-    public static void main(String args[]) {
-        //SimulatorGUI.main(args);
+    public static void main(String[] args) {
+
         Trace.setTraceLevel(Trace.Level.INFO);
+
+        // 1. Создаём контроллер и движок
         MainController mc = new MainController();
         ProcessEngine engine = ProcessEngine.getInstance(mc);
 
+        // 2. Инициализация БД
         StatisticsDao statDao = new StatisticsDao();
         DatabaseInitializer.initialize();
         System.out.println("Application started.");
 
+        // 3. Настройки симуляции
         engine.setSimulationTime(10000);
+
+        // 4. Запуск симуляции в отдельном потоке
         engine.start();
+
+        // 5. Ждём завершения симуляции
         engine.waitUntilFinished();
 
+        // 6. Сохраняем статистику
         SimulationStats stats = new SimulationStats(engine);
-        // Save the stats to the database
         statDao.save(stats);
 
+        // 7. Завершаем работу с БД
         model.datasource.DatabaseConnection.terminate();
     }
 }

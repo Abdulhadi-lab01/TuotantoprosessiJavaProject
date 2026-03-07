@@ -28,6 +28,10 @@ public class EventList {
         return events.stream();
     }
 
+    public Event poll() {
+        return events.poll();
+    }
+
     public boolean isEmpty() {
         return events.isEmpty();
     }

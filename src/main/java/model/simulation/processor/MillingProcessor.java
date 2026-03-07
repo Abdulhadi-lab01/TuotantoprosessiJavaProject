@@ -2,8 +2,8 @@ package model.simulation.processor;
 
 import model.entity.Part;
 import model.simulation.ProcessingPoint;
-import model.simulation.queue.HeatTreatmentQueueManager;
 import model.simulation.queue.MillingDrillingQueueManager;
+import model.simulation.queue.HeatTreatmentQueueManager;
 
 public class MillingProcessor implements MachineHandler {
 
@@ -19,11 +19,13 @@ public class MillingProcessor implements MachineHandler {
     @Override
     public void handleFinish(ProcessingPoint point, Part part) {
 
-        part.setMillingDone(true);
+        part.setMillingDone();
 
         if (!part.isDrillingDone()) {
-            mdQueue.enqueueNeedDrilling(part);
+            // Drilling ещё не было → обязательно туда
+            mdQueue.enqueueAfterMilling(part);
         } else {
+            // Обе операции выполнены → Heating
             heatQueue.enqueue(part);
         }
     }
@@ -36,4 +38,3 @@ public class MillingProcessor implements MachineHandler {
         }
     }
 }
-

@@ -8,70 +8,71 @@ import java.util.Queue;
 
 public class MillingDrillingQueueManager {
 
-    private final Queue<Part> common = new LinkedList<>();
-    private final Queue<Part> needMilling = new LinkedList<>();
-    private final Queue<Part> needDrilling = new LinkedList<>();
+    private final Queue<Part> millingQueue = new LinkedList<>();
+    private final Queue<Part> drillingQueue = new LinkedList<>();
 
-    public void enqueueFromLathe(Part part) {
-        System.out.println("MD_COMMON IN: Part " + part.getId()
-                + " entered common MD queue at time " + SimulationClock.getInstance().getTime());
-        common.add(part);
+    // === ПОСЛЕ ТОКАРКИ ===
+    public void enqueueAfterLathe(Part part, boolean millingFree) {
+        if (millingFree) {
+            enqueueForMilling(part);
+        } else {
+            enqueueForDrilling(part);
+        }
     }
 
-    public void enqueueNeedMilling(Part part) {
-        System.out.println("MD_NEED_MILLING IN: Part " + part.getId()
-                + " entered needMilling queue at time " + SimulationClock.getInstance().getTime());
-        needMilling.add(part);
+    // === ПОСЛЕ ФРЕЗЕРОВКИ ===
+    public void enqueueAfterMilling(Part part) {
+        // Milling выполнена → теперь обязательно Drilling
+        enqueueForDrilling(part);
     }
 
-    public void enqueueNeedDrilling(Part part) {
-        System.out.println("MD_NEED_DRILLING IN: Part " + part.getId()
-                + " entered needDrilling queue at time " + SimulationClock.getInstance().getTime());
-        needDrilling.add(part);
+    // === ПОСЛЕ СВЕРЛЕНИЯ ===
+    public void enqueueAfterDrilling(Part part) {
+        // Drilling выполнена → теперь обязательно Milling
+        enqueueForMilling(part);
     }
 
-    public boolean hasForMilling() {
-        return !needMilling.isEmpty() || !common.isEmpty();
-    }
-
-    public boolean hasForDrilling() {
-        return !needDrilling.isEmpty() || !common.isEmpty();
+    // === MILLING ===
+    public void enqueueForMilling(Part part) {
+        System.out.println("MD_MILL IN: Part " + part.getId()
+                + " entered MILLING queue at time " + SimulationClock.getInstance().getTime());
+        millingQueue.add(part);
     }
 
     public Part nextForMilling() {
-        Part p;
-        if (!needMilling.isEmpty()) {
-            p = needMilling.poll();
-            System.out.println("MD_NEED_MILLING OUT: Part " + p.getId()
-                    + " left needMilling queue at time " + SimulationClock.getInstance().getTime());
-        } else {
-            p = common.poll();
-            if (p != null) {
-                System.out.println("MD_COMMON OUT: Part " + p.getId()
-                        + " left common MD queue at time " + SimulationClock.getInstance().getTime());
-            }
+        Part p = millingQueue.poll();
+        if (p != null) {
+            System.out.println("MD_MILL OUT: Part " + p.getId()
+                    + " left MILLING queue at time " + SimulationClock.getInstance().getTime());
         }
         return p;
+    }
+
+    public boolean hasForMilling() {
+        return !millingQueue.isEmpty();
+    }
+
+    // === DRILLING ===
+    public void enqueueForDrilling(Part part) {
+        System.out.println("MD_DRILL IN: Part " + part.getId()
+                + " entered DRILLING queue at time " + SimulationClock.getInstance().getTime());
+        drillingQueue.add(part);
     }
 
     public Part nextForDrilling() {
-        Part p;
-        if (!needDrilling.isEmpty()) {
-            p = needDrilling.poll();
-            System.out.println("MD_NEED_DRILLING OUT: Part " + p.getId()
-                    + " left needDrilling queue at time " + SimulationClock.getInstance().getTime());
-        } else {
-            p = common.poll();
-            if (p != null) {
-                System.out.println("MD_COMMON OUT: Part " + p.getId()
-                        + " left common MD queue at time " + SimulationClock.getInstance().getTime());
-            }
+        Part p = drillingQueue.poll();
+        if (p != null) {
+            System.out.println("MD_DRILL OUT: Part " + p.getId()
+                    + " left DRILLING queue at time " + SimulationClock.getInstance().getTime());
         }
         return p;
     }
 
-    public boolean isEmpty() {
-        return common.isEmpty() && needMilling.isEmpty() && needDrilling.isEmpty();
+    public boolean hasForDrilling() {
+        return !drillingQueue.isEmpty();
     }
 
+    public boolean isEmpty() {
+        return millingQueue.isEmpty() && drillingQueue.isEmpty();
+    }
 }

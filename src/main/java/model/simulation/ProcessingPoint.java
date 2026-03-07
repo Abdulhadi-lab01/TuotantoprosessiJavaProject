@@ -35,11 +35,9 @@ public class ProcessingPoint {
         queue.addLast(part);
     }
 
-    public Part removeQueue() {
+    public Part finishService() {
         reserved = false;
         Part p = queue.pollFirst();
-
-        System.out.println( "FINISH SERVICE: Part " + p.getId() + " leaving machine " + machine.getName() + " at time " + SimulationClock.getInstance().getTime() );
         return p;
     }
 

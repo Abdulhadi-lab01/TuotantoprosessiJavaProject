@@ -18,7 +18,7 @@ public class GrindingQueueManager {
         queue.add(part);
     }
 
-    public Part poll() {
+    public Part dequeue() {
         Part p = queue.poll();
         if (p != null) {
             System.out.println(

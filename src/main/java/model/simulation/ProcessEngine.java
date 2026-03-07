@@ -6,17 +6,13 @@ import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.entity.Machine;
 import model.entity.Part;
-import model.simulation.processor.DrillingProcessor;
-import model.simulation.processor.LatheProcessor;
-import model.simulation.processor.MillingProcessor;
+import model.simulation.processor.*;
 import model.simulation.queue.*;
 import model.util.random.AcceptingRate;
-import model.util.random.PartState;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-import static model.simulation.EventType.HEAT_TIMEOUT;
+//import static model.simulation.EventType.HEAT_TIMEOUT;
 
 public class ProcessEngine extends Engine {
     private static ProcessEngine instance;
@@ -25,15 +21,14 @@ public class ProcessEngine extends Engine {
 
     private List<Part> parts;
     private List<Machine> machines;
-    private int scrapSize = 0;
+    //private int scrapSize = 0;
 
     // Heating stage
-    //private Queue<Part> heatQueue = new LinkedList<>();
     private final int HEAT_BATCH_SIZE = 5;
     private final double HEAT_MAX_WAIT = 60.0;
-    private Double heatQueueStartTime = null;
-    private int heatProcessed = 0;
-    private List<Part> currentHeatBatch = new ArrayList<>();
+    //private Double heatQueueStartTime = null;
+    //private int heatProcessed = 0;
+    //private List<Part> currentHeatBatch = new ArrayList<>();
 
     // Quality Control stage queues
     private List<Part> acceptedParts = new ArrayList<>();
@@ -46,14 +41,17 @@ public class ProcessEngine extends Engine {
     // Добавляем функциональность для создания очередей
     private LatheQueueManager latheQueue = new LatheQueueManager();
     private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager();
-    private HeatTreatmentQueueManager heatQueueManager = new HeatTreatmentQueueManager();
-    private GrindingQueueManager grindingQueueManager = new GrindingQueueManager();
-    private QualityControlQueueManager qcQueueManager = new QualityControlQueueManager();
+    private HeatTreatmentQueueManager heatQueue = new HeatTreatmentQueueManager();
+    private GrindingQueueManager grindingQueue = new GrindingQueueManager();
+    private QualityControlQueueManager qcQueue = new QualityControlQueueManager();
 
     // Add all processors
     private LatheProcessor latheProcessor;
     private MillingProcessor millingProcessor;
     private DrillingProcessor drillingProcessor;
+    private HeatTreatmentProcessor heatProcessor;
+    private GrindingProcessor grindingProcessor;
+    private QualityControlProcessor qcProcessor;
 
 
     private ProcessEngine(MainController controller) {
@@ -91,8 +89,6 @@ public class ProcessEngine extends Engine {
         Part template = partDao.getPart(1);
         template.setRouteTypes(List.of(
                 "Lathe",
-                "Milling",
-                "Drilling",
                 "HeatTreatment",
                 "Grinding",
                 "QualityControl"
@@ -113,9 +109,25 @@ public class ProcessEngine extends Engine {
             p.setRouteTypes(template.getRouteTypes());
             parts.add(p);
         }
-        latheProcessor = new LatheProcessor(latheQueue, mdQueue);
-        millingProcessor = new MillingProcessor(mdQueue, heatQueueManager);
-        drillingProcessor = new DrillingProcessor(mdQueue, heatQueueManager);
+
+        latheProcessor = new LatheProcessor(latheQueue, mdQueue, this);
+        millingProcessor = new MillingProcessor(mdQueue, heatQueue);
+        drillingProcessor = new DrillingProcessor(mdQueue, heatQueue);
+        heatProcessor = new HeatTreatmentProcessor(
+                heatQueue,
+                HEAT_BATCH_SIZE,
+                HEAT_MAX_WAIT,
+                TOTAL_PARTS,
+                grindingQueue
+        );
+        qcProcessor = new QualityControlProcessor(
+                acceptingRate,
+                acceptedParts,
+                scrappedParts,
+                recycledParts,
+                grindingQueue
+        );
+        grindingProcessor = new GrindingProcessor(grindingQueue, qcQueue);
 
     }
 
@@ -152,10 +164,7 @@ public class ProcessEngine extends Engine {
                 if (arrivingPart != null) {
                     arrivingPart.setStartTime(SimulationClock.getInstance().getTime());
 
-                    ProcessingPoint firstPoint = chooseProcessingPoint("Lathe");
-
                     latheQueue.enqueue(arrivingPart);
-                    //tryStartLathe();
                     for (ProcessingPoint p : processingPointsByType.get("Lathe")) {
                         latheProcessor.tryStartLathe(p);
                     }
@@ -166,7 +175,7 @@ public class ProcessEngine extends Engine {
                 break;
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
-                Part finishedPart = currentPoint.removeQueue();
+                Part finishedPart = currentPoint.finishService();
 
                 double now = SimulationClock.getInstance().getTime();
                 double actual = now - currentPoint.getLastStartTime();
@@ -184,123 +193,96 @@ public class ProcessEngine extends Engine {
                 // --- LATHE ---
                 if (type.equals("Lathe")) {
                     latheProcessor.handleFinish(currentPoint, finishedPart);
-                    latheProcessor.tryStartLathe(currentPoint);
-                    tryStartMillingOrDrilling();
                     break;
                 }
 
                 // --- MILLING ---
                 if (type.equals("Milling")) {
                     millingProcessor.handleFinish(currentPoint, finishedPart);
-                    tryStartMillingOrDrilling();
-                    tryStartHeatTreatment();
                     break;
                 }
 
                 // --- DRILLING ---
                 if (type.equals("Drilling")) {
                     drillingProcessor.handleFinish(currentPoint, finishedPart);
-                    tryStartMillingOrDrilling();
-                    tryStartHeatTreatment();
                     break;
                 }
 
                 // --- HEAT TREATMENT ---
                 if (type.equals("HeatTreatment")) {
-
-                    if (currentHeatBatch.isEmpty()) {
-                        throw new RuntimeException("HeatTreatment finished but currentHeatBatch is empty");
-                    }
-
-                    System.out.print("HEAT BATCH COMPLETE at time "
-                            + SimulationClock.getInstance().getTime()
-                            + ": parts ");
-                    for (Part p : currentHeatBatch) {
-                        System.out.print(p.getId() + " ");
-                    }
-                    System.out.println();
-
-                    for (Part p : currentHeatBatch) {
-                        sendToNextStage(p, "Grinding");
-                    }
-
-                    // 🔥 ВАЖНО: увеличиваем счётчик обработанных деталей
-                    heatProcessed += currentHeatBatch.size();
-
-                    currentHeatBatch.clear();
-                    tryStartHeatTreatment();
+                    heatProcessor.handleFinish(currentPoint, finishedPart);
                     break;
                 }
 
                 // --- GRINDING ---
                 if (type.equals("Grinding")) {
-                    sendToNextStage(finishedPart, "QualityControl");
-                    tryStartGrinding();
+                    grindingProcessor.handleFinish(currentPoint, finishedPart);
                     break;
                 }
 
                 // --- QUALITY CONTROL ---
                 if (type.equals("QualityControl")) {
-
-                    PartState state;
-
-                    if (finishedPart.wasRecycled()) {
-                        state = acceptingRate.getPartState();
-                        if (state == PartState.Recycle) {
-                            state = PartState.Accepting;
-                        }
-                    } else {
-                        state = acceptingRate.getPartState();
-                    }
-
-                    switch (state) {
-
-                        case Accepting:
-                            acceptedParts.add(finishedPart);
-                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " ACCEPTED");
-                            finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
-                            finishedPart.reportResults();
-                            break;
-
-                        case ToTrash:
-                            scrappedParts.add(finishedPart);
-                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " REJECTED (TRASH)");
-                            finishedPart.setFinishTime(SimulationClock.getInstance().getTime());
-                            finishedPart.reportResults();
-                            break;
-
-                        case Recycle:
-                            recycledParts.add(finishedPart);
-                            finishedPart.setRecycled(true);
-                            System.out.println("QC RESULT: Part " + finishedPart.getId() + " SENT TO REWORK");
-
-                            grindingQueueManager.enqueue(finishedPart);
-                            tryStartGrinding();
-                            return;
-                    }
-                    double actualStat = finishedPart.getFinishTime() - finishedPart.getStartTime();
-                    double idealStat = getIdealFlowTime(finishedPart);
-
-                    System.out.println("=== PART FINISHED ===");
-                    System.out.println("Start: " + finishedPart.getStartTime());
-                    System.out.println("Finish: " + finishedPart.getFinishTime());
-                    System.out.println("Actual time: " + actualStat);
-                    System.out.println("Ideal time: " + idealStat);
-                    System.out.println("Ratio (ideal/actual): " + (ideal / actual));
-                    System.out.println("======================");
-
-                    tryStartQualityControl();
+                    qcProcessor.handleFinish(currentPoint, finishedPart);
                     break;
                 }
 
                 // --- ERROR ---
                 throw new RuntimeException("Unexpected machine type in FINISH: " + type);
-
-            case HEAT_TIMEOUT:
-                tryStartHeatTreatment();
-                break;
         }
-        //tryStartLathe();
+    }
+
+    @Override
+    protected void simulate() {
+
+        SimulationClock clock = SimulationClock.getInstance();
+
+        while (true) {
+
+            // 1. Если нет событий и всё пусто — выходим
+            if (eventList.isEmpty() && !anyQueueNotEmpty() && !anyMachineBusy()) {
+                break;
+            }
+
+            // 2. Если событий нет, но ещё есть очереди/занятые станки —
+            //    это странная ситуация, но чтобы не зависнуть, можно тоже выйти
+            if (eventList.isEmpty()) {
+                break;
+            }
+
+            // 3. Берём время следующего события и двигаем часы
+            Double nextTime = eventList.getNextTime();
+            if (nextTime == null) {
+                break;
+            }
+            clock.setTime(nextTime);
+
+            // 4. Обрабатываем все события с этим временем
+            while (!eventList.isEmpty()
+                    && nextTime.equals(eventList.getNextTime())) {
+
+                Event e = eventList.poll();
+                runEvent(e);
+            }
+
+            // 5. После обработки событий пробуем запустить станки
+            for (ProcessingPoint p : processingPointsByType.get("Lathe")) {
+                latheProcessor.tryStartLathe(p);
+            }
+            for (ProcessingPoint p : processingPointsByType.get("Milling")) {
+                millingProcessor.tryStartMilling(p);
+            }
+            for (ProcessingPoint p : processingPointsByType.get("Drilling")) {
+                drillingProcessor.tryStartDrilling(p);
+            }
+            tryStartHeatTreatment();
+            for (ProcessingPoint p : processingPointsByType.get("Grinding")) {
+                grindingProcessor.tryStartGrinding(p);
+            }
+            for (ProcessingPoint p : processingPointsByType.get("QualityControl")) {
+                qcProcessor.tryStartQC(p, qcQueue);
+            }
+
+        }
     }
 
     @Override
@@ -310,6 +292,7 @@ public class ProcessEngine extends Engine {
         System.out.println("Accepted parts: " + acceptedParts.size());
         System.out.println("Rejected (trash): " + scrappedParts.size());
         System.out.println("Recycled (reworked): " + recycledParts.size());
+        printPerPartSummary();
 
     }
 
@@ -335,144 +318,9 @@ public class ProcessEngine extends Engine {
         return best;
     }
 
-    private void tryStartMillingOrDrilling() {
-
-        for (ProcessingPoint p : processingPointsByType.get("Milling")) {
-            millingProcessor.tryStartMilling(p);
-        }
-        for (ProcessingPoint p : processingPointsByType.get("Drilling")) {
-            drillingProcessor.tryStartDrilling(p);
-        }
-    }
-
-    private void sendToNextStage(Part part, String nextType) {
-        if (nextType.equals("Grinding")) {
-            // Для шлифовки используем нашу очередь
-            grindingQueueManager.enqueue(part);
-            tryStartGrinding();
-            return;
-        }
-
-        if (nextType.equals("QualityControl")) {
-            qcQueueManager.enqueue(part);
-            tryStartQualityControl();
-            return;
-        }
-
-
-        ProcessingPoint nextPoint = chooseProcessingPoint(nextType);
-        nextPoint.addQueue(part);
-
-        if (!nextPoint.isReserved()) {
-            nextPoint.beginService();
-        }
-    }
-
-
-    private void enqueueHeat(Part part) {
-        if (heatQueueManager.isEmpty()) {
-            heatQueueStartTime = SimulationClock.getInstance().getTime();
-            eventList.add(new Event(HEAT_TIMEOUT, heatQueueStartTime + HEAT_MAX_WAIT, null));
-        }
-        heatQueueManager.enqueue(part);
-        tryStartHeatTreatment();
-    }
-
-
     private void tryStartHeatTreatment() {
-
         ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
-        if (heatPoint.isReserved()) return;
-
-        double now = SimulationClock.getInstance().getTime();
-
-        int queueSize = heatQueueManager.size();
-        int remaining = TOTAL_PARTS - heatProcessed;
-
-        // --- 1. Обычный режим: осталось >= размера партии ---
-        if (remaining >= HEAT_BATCH_SIZE) {
-
-            if (queueSize >= HEAT_BATCH_SIZE) {
-                startHeatBatch(heatPoint);
-                return;
-            }
-
-            if (heatQueueStartTime != null &&
-                    now - heatQueueStartTime >= HEAT_MAX_WAIT &&
-                    queueSize > 0) {
-
-                startHeatBatch(heatPoint);
-                return;
-            }
-
-            return;
-        }
-
-        // --- 2. Конец симуляции: осталось < размера партии ---
-        if (remaining > 0 && queueSize == remaining) {
-            startHeatBatch(heatPoint);
-            return;
-        }
-
-        if (heatQueueStartTime != null &&
-                now - heatQueueStartTime >= HEAT_MAX_WAIT &&
-                queueSize > 0) {
-
-            startHeatBatch(heatPoint);
-        }
-    }
-
-
-    private void startHeatBatch(ProcessingPoint heatPoint) {
-
-        currentHeatBatch.clear();
-
-        while (!heatQueueManager.isEmpty() && currentHeatBatch.size() < HEAT_BATCH_SIZE) {
-            currentHeatBatch.add(heatQueueManager.poll());
-        }
-
-        heatQueueStartTime = null;
-
-        System.out.print("HEAT BATCH START at time "
-                + SimulationClock.getInstance().getTime()
-                + ": parts ");
-        for (Part p : currentHeatBatch) {
-            System.out.print(p.getId() + " ");
-        }
-        System.out.println();
-
-        Part leader = currentHeatBatch.get(0);
-        heatPoint.addQueue(leader);
-
-        if (!heatPoint.isReserved()) {
-            heatPoint.beginService();
-        }
-    }
-
-    private void tryStartGrinding() {
-        List<ProcessingPoint> grinders = processingPointsByType.get("Grinding");
-        if (grinders == null) return;
-
-        for (ProcessingPoint p : grinders) {
-            if (!p.isReserved() && !grindingQueueManager.isEmpty()) {
-                Part next = grindingQueueManager.poll();
-                p.addQueue(next);
-                p.beginService();
-            }
-        }
-    }
-
-    private void tryStartQualityControl() {
-        List<ProcessingPoint> qcStations = processingPointsByType.get("QualityControl");
-        if (qcStations == null) return;
-
-        for (ProcessingPoint p : qcStations) {
-            if (!p.isReserved() && !qcQueueManager.isEmpty()) {
-                Part next = qcQueueManager.poll();
-                p.addQueue(next);
-                p.beginService();
-            }
-        }
+        heatProcessor.tryStartHeatTreatment(heatPoint);
     }
 
     public double getIdealFlowTime(Part part) {
@@ -486,6 +334,12 @@ public class ProcessEngine extends Engine {
                     .getMachine();
 
             sum += calc.calculateIdealProcessingTime(part, machine);
+        }
+        if (processingPointsByType.containsKey("Milling")) {
+            sum += calc.calculateIdealProcessingTime(part, processingPointsByType.get("Milling").get(0).getMachine());
+        }
+        if (processingPointsByType.containsKey("Drilling")) {
+            sum += calc.calculateIdealProcessingTime(part, processingPointsByType.get("Drilling").get(0).getMachine());
         }
 
         return sum;
@@ -510,5 +364,74 @@ public class ProcessEngine extends Engine {
     public List<ProcessingPoint> getAllProcessingPoints() {
         return allProcessingPoints;
     }
+
+    private boolean anyQueueNotEmpty() {
+        if (!latheQueue.isEmpty()) return true;
+        if (!mdQueue.isEmpty()) return true;
+        if (!heatQueue.isEmpty()) return true;
+        if (!grindingQueue.isEmpty()) return true;
+        if (!qcQueue.isEmpty()) return true;
+        return false;
+    }
+
+
+    private boolean anyMachineBusy() {
+        for (ProcessingPoint p : allProcessingPoints) {
+            if (p.isReserved()) return true;
+        }
+        return false;
+    }
+
+    public boolean isAnyMillingFree() {
+        for (ProcessingPoint p : processingPointsByType.get("Milling")) {
+            if (!p.isReserved()) return true;
+        }
+        return false;
+    }
+
+    public boolean isAnyDrillingFree() {
+        for (ProcessingPoint p : processingPointsByType.get("Drilling")) {
+            if (!p.isReserved()) return true;
+        }
+        return false;
+    }
+
+    public boolean isEmpty() {
+        return eventList.isEmpty();
+    }
+
+    private void printPerPartSummary() {
+        System.out.println("=== PER-PART QC SUMMARY ===");
+
+        // id -> [accepted, scrapped, recycled]
+        Map<Integer, int[]> stats = new HashMap<>();
+
+        for (Part p : acceptedParts) {
+            stats.computeIfAbsent(p.getId(), id -> new int[3])[0]++;
+        }
+        for (Part p : scrappedParts) {
+            stats.computeIfAbsent(p.getId(), id -> new int[3])[1]++;
+        }
+        for (Part p : recycledParts) {
+            stats.computeIfAbsent(p.getId(), id -> new int[3])[2]++;
+        }
+
+        // Отсортируем по id, чтобы было красиво
+        List<Integer> ids = new ArrayList<>(stats.keySet());
+        Collections.sort(ids);
+
+        for (Integer id : ids) {
+            int[] s = stats.get(id);
+            System.out.println(
+                    "Part " + id +
+                            " -> accepted: " + s[0] +
+                            ", scrapped: " + s[1] +
+                            ", recycled: " + s[2]
+            );
+        }
+
+        System.out.println("===============================");
+    }
+
 
 }

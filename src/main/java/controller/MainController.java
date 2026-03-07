@@ -32,7 +32,7 @@ public class MainController implements IControllerMtoV, IControllerVtoM {
 
     @Override
     public int getPartAmount(){
-        return 10;
+        return 100;
     }
 
     @Override

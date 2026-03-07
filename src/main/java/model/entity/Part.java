@@ -14,11 +14,14 @@ public class Part {
     private int holes;
     private int hardness;
 
-    private List<Machine> route;   //not needed
     private List<String> routeTypes;
 
     private double startTime;
     private double finishTime;
+
+    private int routeIndex = 0;
+    private boolean completed = false;
+
     private boolean millingDone = false;
     private boolean drillingDone = false;
     private boolean wasRecycled = false;
@@ -32,6 +35,13 @@ public class Part {
         this.holes = holes;
         this.hardness = hardness;
         this.id = counter++;
+
+        routeTypes = List.of(
+                "Lathe",
+                "HeatTreatment",
+                "Grinding",
+                "QualityControl"
+        );
     }
 
     // Getters
@@ -57,15 +67,6 @@ public class Part {
     public int getHardness() {
         return hardness;}
 
-    /* not needed
-    public List<Machine> getRoute() {
-        return route;
-    }
-
-    public List<Machine> setRoute(List<Machine> route) {
-        this.route = route;
-        return route;
-    }*/
 
     public void setRouteTypes(List<String> routeTypes) { this.routeTypes = routeTypes; }
 
@@ -95,13 +96,29 @@ public class Part {
         return finishTime;
     }
 
+    public void advanceStage() {
+        routeIndex++;
+    }
+
+    public String getNextStage() {
+        return routeTypes.get(routeIndex);
+    }
+
+    public boolean isCompleted() {
+        return completed;
+    }
+
+    public void markCompleted() {
+        this.completed = true;
+    }
+
     public boolean isMillingDone() { return millingDone; }
 
     public boolean isDrillingDone() { return drillingDone; }
 
-    public void setMillingDone(boolean v) { millingDone = v; }
+    public void setMillingDone() { millingDone = true; }
 
-    public void setDrillingDone(boolean v) { drillingDone = v; }
+    public void setDrillingDone() { drillingDone = true; }
 
     public void reportResults() {
         System.out.println("Part " + name + " finished at time " + finishTime);
