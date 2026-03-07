@@ -1,6 +1,7 @@
 package model.simulation;
 
 import java.util.PriorityQueue;
+import java.util.stream.Stream;
 
 public class EventList {
     private PriorityQueue<Event> events = new PriorityQueue<Event>();
@@ -23,7 +24,9 @@ public class EventList {
         return e.getTime();
     }
 
-
+    public Stream<Event> stream() {
+        return events.stream();
+    }
 
     public boolean isEmpty() {
         return events.isEmpty();

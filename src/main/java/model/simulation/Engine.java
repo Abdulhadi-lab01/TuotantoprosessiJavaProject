@@ -2,31 +2,36 @@ package model.simulation;
 
 import controller.IControllerMtoV;
 import controller.MainController;
+import model.simulation.queue.LatheQueueManager;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-
 public abstract class Engine extends Thread {
-    private Thread simulationThread;
-    private double simulationTime = 0;	// time when the simulation will be stopped
+
+    private volatile boolean running = false;   // идёт ли симуляция
+    private volatile boolean paused = false;    // стоит ли на паузе
+
+    private final Object pauseLock = new Object();
+
+    private double simulationTime = 0;
     private long delay = 0;
-    private SimulationClock clock;				// in order to simplify the code (clock.getClock() instead Clock.getInstance().getClock())
 
     protected EventList eventList;
     protected Map<String, List<ProcessingPoint>> processingPointsByType = new HashMap<>();
-    protected MainController controller; // NEW
+    protected MainController controller;
 
-    public Engine(IControllerMtoV controller) {	// NEW
-        this.controller = (MainController) controller;  			// NEW
-        clock = SimulationClock.getInstance();
-        eventList = new EventList();
-        /* Service Points are created in simu.model-package's class who is inheriting the Engine class */
+    private SimulationClock clock;
+
+    public Engine(IControllerMtoV controller) {
+        this.controller = (MainController) controller;
+        this.clock = SimulationClock.getInstance();
+        this.eventList = new EventList();
     }
 
     public void setSimulationTime(double time) {
-        simulationTime = time;
+        this.simulationTime = time;
     }
 
     public void setDelay(long time) {
@@ -37,36 +42,77 @@ public abstract class Engine extends Thread {
         return delay;
     }
 
-    public void start() {
-        simulationThread = new Thread(this::run);
-        simulationThread.start();
+    // -----------------------------
+    // Управление симуляцией
+    // -----------------------------
+
+    @Override
+    public synchronized void start() {
+        if (running) return;
+        running = true;
+        super.start(); // запускаем поток Engine
     }
 
+    public void stopSimulation() {
+        running = false;
+        resumeSimulation(); // на случай, если поток стоит на паузе
+    }
 
+    public void pauseSimulation() {
+        paused = true;
+    }
+
+    public void resumeSimulation() {
+        synchronized (pauseLock) {
+            paused = false;
+            pauseLock.notifyAll();
+        }
+    }
+
+    // -----------------------------
+    // Основной цикл симуляции
+    // -----------------------------
+
+    @Override
     public void run() {
-        initialization(); // creating, e.g., the first event
+        initialization();
 
-        while (true) {
+        while (running) {
+
+            // Пауза
+            synchronized (pauseLock) {
+                while (paused) {
+                    try {
+                        pauseLock.wait();
+                    } catch (InterruptedException ignored) {}
+                }
+            }
 
             if (!simulate()) break;
+
             delay();
+
             clock.setTime(currentTime());
             runBEvents();
             tryCEvents();
         }
 
-
         results();
+        running = false;
     }
 
-    public void waitUntilFinished() {
+    private void delay() {
         try {
-            if (simulationThread != null) {
-                simulationThread.join();
-            }
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+            Thread.sleep(delay);
+        } catch (InterruptedException ignored) {}
+    }
+
+    private double currentTime() {
+        return eventList.getNextTime();
+    }
+
+    boolean simulate() {
+        return !eventList.isEmpty() || anyProcessingPointHasQueue() || anyProcessingPointIsBusy();
     }
 
     private void runBEvents() {
@@ -85,7 +131,6 @@ public abstract class Engine extends Thread {
         }
     }
 
-
     private void tryCEvents() {
         for (List<ProcessingPoint> list : processingPointsByType.values()) {
             for (ProcessingPoint p : list) {
@@ -93,24 +138,6 @@ public abstract class Engine extends Thread {
                     p.beginService();
                 }
             }
-        }
-    }
-
-    private double currentTime(){
-        return eventList.getNextTime();
-    }
-
-    private boolean simulate() {
-        Trace.out(Trace.Level.INFO, "Time is: " + clock.getTime());
-        return !eventList.isEmpty() || anyProcessingPointHasQueue() || anyProcessingPointIsBusy();
-    }
-
-    private void delay() { // NEW
-        //Trace.out(Trace.Level.INFO, "Delay " + delay);
-        try {
-            sleep(delay);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
         }
     }
 
@@ -132,12 +159,16 @@ public abstract class Engine extends Thread {
         return false;
     }
 
-    protected List<ProcessingPoint> getProcessingPointsOfType(String type) {
-        return processingPointsByType.get(type);
+    public void waitUntilFinished() {
+        try {
+            this.join();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
     }
 
-    protected abstract void initialization(); 	// Defined in simu.model-package's class who is inheriting the Engine class
-    protected abstract void runEvent(Event t);	// Defined in simu.model-package's class who is inheriting the Engine class
-    protected abstract void results(); 			// Defined in simu.model-package's class who is inheriting the Engine class
 
+    protected abstract void initialization();
+    protected abstract void runEvent(Event t);
+    protected abstract void results();
 }

@@ -6,6 +6,7 @@ import model.dao.MachineDao;
 import model.dao.PartDao;
 import model.entity.Machine;
 import model.entity.Part;
+import model.simulation.queue.*;
 import model.util.random.AcceptingRate;
 import model.util.random.PartState;
 
@@ -19,20 +20,18 @@ import static model.simulation.EventType.HEAT_TIMEOUT;
 public class ProcessEngine extends Engine {
     private static ProcessEngine instance;
 
+    private final int TOTAL_PARTS = controller.getPartAmount();
+
     private List<Part> parts;
     private List<Machine> machines;
     private int scrapSize = 0;
 
-    // Queues for Milling and Drilling
-    private Queue<Part> commonQueue = new LinkedList<>();     // Queue2
-    private Queue<Part> needMillingQueue = new LinkedList<>();    // Queue3
-    private Queue<Part> needDrillingQueue = new LinkedList<>();   // Queue4
-
-    // Heating stage queues
-    private Queue<Part> heatQueue = new LinkedList<>();
+    // Heating stage
+    //private Queue<Part> heatQueue = new LinkedList<>();
     private final int HEAT_BATCH_SIZE = 5;
     private final double HEAT_MAX_WAIT = 60.0;
     private Double heatQueueStartTime = null;
+    private int heatProcessed = 0;
     private List<Part> currentHeatBatch = new ArrayList<>();
 
     // Quality Control stage queues
@@ -43,6 +42,12 @@ public class ProcessEngine extends Engine {
 
     private List<ProcessingPoint> allProcessingPoints = new ArrayList<>();
 
+    // Добавляем функциональность для создания очередей
+    private LatheQueueManager latheQueue = new LatheQueueManager();
+    private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager();
+    private HeatTreatmentQueueManager heatQueueManager = new HeatTreatmentQueueManager();
+    private GrindingQueueManager grindingQueueManager = new GrindingQueueManager();
+    private QualityControlQueueManager qcQueueManager = new QualityControlQueueManager();
 
     private ProcessEngine(MainController controller) {
         super(controller);
@@ -76,23 +81,6 @@ public class ProcessEngine extends Engine {
             }
         }
 
-
-        /*List<Machine> expanded = new ArrayList<>();
-
-        for (Machine m : machines) {
-            if (m.getType().equals("Lathe")) {
-                expanded.add(new Machine(m.getName() + " #1", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-                expanded.add(new Machine(m.getName() + " #2", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-            } else if (m.getType().equals("Milling")) {
-                expanded.add(new Machine(m.getName() + " #1", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-                expanded.add(new Machine(m.getName() + " #2", m.getType(), m.getSpeed(), m.getFeed(), m.getDepth(), m.getPower(), m.getEfficiency()));
-            } else {
-                expanded.add(m);
-            }
-        }
-
-        machines = expanded;*/
-
         Part template = partDao.getPart(1);
         template.setRouteTypes(List.of(
                 "Lathe",
@@ -105,7 +93,7 @@ public class ProcessEngine extends Engine {
 
 
         parts = new ArrayList<>();
-        for (int i = 0; i < controller.getPartAmount(); i++) {
+        for (int i = 0; i < TOTAL_PARTS; i++) {
             Part p = new Part(
                     template.getName(),
                     template.getLength(),
@@ -130,14 +118,6 @@ public class ProcessEngine extends Engine {
 
     @Override
     protected void initialization() {
-        /*for (Machine m : machines) {
-            ProcessingPoint point = new ProcessingPoint(null, m, eventList, EventType.FINISH);
-            processingPointsByType .computeIfAbsent(
-                    m.getType(), t -> new ArrayList<>())
-                    .add(point);
-
-            allProcessingPoints.add(point);
-        }*/
 
         System.out.println("=== MACHINE CONFIGURATION ===");
         for (String type : processingPointsByType.keySet()) {
@@ -162,11 +142,15 @@ public class ProcessEngine extends Engine {
                     arrivingPart.setStartTime(SimulationClock.getInstance().getTime());
 
                     ProcessingPoint firstPoint = chooseProcessingPoint("Lathe");
-                    firstPoint.addQueue(arrivingPart);
+
+                    /*firstPoint.addQueue(arrivingPart);
 
                     if (!firstPoint.isReserved()) {
                         firstPoint.beginService();
-                    }
+                    }*/
+                    latheQueue.enqueue(arrivingPart);
+                    tryStartLathe();
+
 
                     eventList.add(new Event(EventType.ARRIVAL,
                             SimulationClock.getInstance().getTime() + 1, null));
@@ -191,7 +175,7 @@ public class ProcessEngine extends Engine {
 
                 // --- LATHE ---
                 if (type.equals("Lathe")) {
-                    commonQueue.add(finishedPart);
+                    mdQueue.enqueueFromLathe(finishedPart);
                     tryStartMillingOrDrilling();
                     break;
                 }
@@ -200,10 +184,12 @@ public class ProcessEngine extends Engine {
                 if (type.equals("Milling")) {
                     finishedPart.setMillingDone(true);
 
-                    System.out.println("AFTER MILLING: part " + finishedPart.getId() + " millingDone=" + finishedPart.isMillingDone() + " drillingDone=" + finishedPart.isDrillingDone());
+                    System.out.println("AFTER MILLING: part " + finishedPart.getId()
+                            + " millingDone=" + finishedPart.isMillingDone()
+                            + " drillingDone=" + finishedPart.isDrillingDone());
 
                     if (!finishedPart.isDrillingDone()) {
-                        needDrillingQueue.add(finishedPart);
+                        mdQueue.enqueueNeedDrilling(finishedPart);
                         tryStartMillingOrDrilling();
                     } else {
                         enqueueHeat(finishedPart);
@@ -216,10 +202,12 @@ public class ProcessEngine extends Engine {
                 if (type.equals("Drilling")) {
                     finishedPart.setDrillingDone(true);
 
-                    System.out.println("AFTER DRILLING: part " + finishedPart.getId() + " millingDone=" + finishedPart.isMillingDone() + " drillingDone=" + finishedPart.isDrillingDone());
+                    System.out.println("AFTER DRILLING: part " + finishedPart.getId()
+                            + " millingDone=" + finishedPart.isMillingDone()
+                            + " drillingDone=" + finishedPart.isDrillingDone());
 
                     if (!finishedPart.isMillingDone()) {
-                        needMillingQueue.add(finishedPart);
+                        mdQueue.enqueueNeedMilling(finishedPart);
                         tryStartMillingOrDrilling();
                     } else {
                         enqueueHeat(finishedPart);
@@ -247,15 +235,18 @@ public class ProcessEngine extends Engine {
                         sendToNextStage(p, "Grinding");
                     }
 
+                    // 🔥 ВАЖНО: увеличиваем счётчик обработанных деталей
+                    heatProcessed += currentHeatBatch.size();
+
                     currentHeatBatch.clear();
                     tryStartHeatTreatment();
                     break;
                 }
 
-
                 // --- GRINDING ---
                 if (type.equals("Grinding")) {
                     sendToNextStage(finishedPart, "QualityControl");
+                    tryStartGrinding();
                     break;
                 }
 
@@ -291,10 +282,11 @@ public class ProcessEngine extends Engine {
 
                         case Recycle:
                             recycledParts.add(finishedPart);
-                            finishedPart.setRecycled(true); // помечаем, что деталь уже переработана
+                            finishedPart.setRecycled(true);
                             System.out.println("QC RESULT: Part " + finishedPart.getId() + " SENT TO REWORK");
 
-                            sendToNextStage(finishedPart, "Grinding");
+                            grindingQueueManager.enqueue(finishedPart);
+                            tryStartGrinding();
                             break;
                     }
                     double actualStat = finishedPart.getFinishTime() - finishedPart.getStartTime();
@@ -308,7 +300,7 @@ public class ProcessEngine extends Engine {
                     System.out.println("Ratio (ideal/actual): " + (ideal / actual));
                     System.out.println("======================");
 
-
+                    tryStartQualityControl();
                     break;
                 }
 
@@ -316,14 +308,10 @@ public class ProcessEngine extends Engine {
                 throw new RuntimeException("Unexpected machine type in FINISH: " + type);
 
             case HEAT_TIMEOUT:
-
-                ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
-
-                if (!heatQueue.isEmpty() && !heatPoint.isReserved()) {
-                    startHeatBatch(heatPoint);
-                }
+                tryStartHeatTreatment();
                 break;
         }
+        tryStartLathe();
     }
 
     @Override
@@ -335,6 +323,36 @@ public class ProcessEngine extends Engine {
         System.out.println("Recycled (reworked): " + recycledParts.size());
 
     }
+
+    private void tryStartLathe() {
+        List<ProcessingPoint> lathes = processingPointsByType.get("Lathe");
+        if (lathes == null) return;
+
+        for (ProcessingPoint p : lathes) {
+            if (!p.isReserved() && !latheQueue.isEmpty()) {
+                Part next = latheQueue.dequeue();
+                p.addQueue(next);
+                p.beginService();
+            }
+        }
+    }
+
+    private boolean anyExternalQueueHasItems() {
+        return !latheQueue.isEmpty();
+    }
+
+    @Override
+    protected boolean simulate() {
+        boolean base = super.simulate();
+
+        if (!latheQueue.isEmpty()) return true;
+        if (!mdQueue.isEmpty()) return true;
+        if (!heatQueueManager.isEmpty()) return true;
+
+        return base;
+    }
+
+
 
     private Part getNextPart() {
         if (parts.isEmpty()) return null;
@@ -364,7 +382,6 @@ public class ProcessEngine extends Engine {
         startIfFree("Drilling");
     }
 
-    // REPLACED startIfFree
     private void startIfFree(String type) {
         List<ProcessingPoint> list = processingPointsByType.get(type);
         if (list == null) return;
@@ -375,16 +392,12 @@ public class ProcessEngine extends Engine {
                 Part next = null;
 
                 if (type.equals("Milling")) {
-                    if (!needMillingQueue.isEmpty()) {
-                        next = needMillingQueue.poll();
-                    } else if (!commonQueue.isEmpty()) {
-                        next = commonQueue.poll();
+                    if (mdQueue.hasForMilling()) {
+                        next = mdQueue.nextForMilling();
                     }
                 } else if (type.equals("Drilling")) {
-                    if (!needDrillingQueue.isEmpty()) {
-                        next = needDrillingQueue.poll();
-                    } else if (!commonQueue.isEmpty()) {
-                        next = commonQueue.poll();
+                    if (mdQueue.hasForDrilling()) {
+                        next = mdQueue.nextForDrilling();
                     }
                 }
 
@@ -396,8 +409,21 @@ public class ProcessEngine extends Engine {
         }
     }
 
-
     private void sendToNextStage(Part part, String nextType) {
+        if (nextType.equals("Grinding")) {
+            // Для шлифовки используем нашу очередь
+            grindingQueueManager.enqueue(part);
+            tryStartGrinding();
+            return;
+        }
+
+        if (nextType.equals("QualityControl")) {
+            qcQueueManager.enqueue(part);
+            tryStartQualityControl();
+            return;
+        }
+
+
         ProcessingPoint nextPoint = chooseProcessingPoint(nextType);
         nextPoint.addQueue(part);
 
@@ -406,20 +432,13 @@ public class ProcessEngine extends Engine {
         }
     }
 
+
     private void enqueueHeat(Part part) {
-
-        if (heatQueue.isEmpty()) {
+        if (heatQueueManager.isEmpty()) {
             heatQueueStartTime = SimulationClock.getInstance().getTime();
-
-            eventList.add(new Event(
-                    HEAT_TIMEOUT,
-                    heatQueueStartTime + HEAT_MAX_WAIT,
-                    null
-            ));
+            eventList.add(new Event(HEAT_TIMEOUT, heatQueueStartTime + HEAT_MAX_WAIT, null));
         }
-
-        heatQueue.add(part);
-
+        heatQueueManager.enqueue(part);
         tryStartHeatTreatment();
     }
 
@@ -427,26 +446,53 @@ public class ProcessEngine extends Engine {
     private void tryStartHeatTreatment() {
 
         ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
-
         if (heatPoint.isReserved()) return;
 
         double now = SimulationClock.getInstance().getTime();
 
-        if (heatQueue.size() >= HEAT_BATCH_SIZE) {
+        int queueSize = heatQueueManager.size();
+        int remaining = TOTAL_PARTS - heatProcessed;
+
+        // --- 1. Обычный режим: осталось >= размера партии ---
+        if (remaining >= HEAT_BATCH_SIZE) {
+
+            if (queueSize >= HEAT_BATCH_SIZE) {
+                startHeatBatch(heatPoint);
+                return;
+            }
+
+            if (heatQueueStartTime != null &&
+                    now - heatQueueStartTime >= HEAT_MAX_WAIT &&
+                    queueSize > 0) {
+
+                startHeatBatch(heatPoint);
+                return;
+            }
+
+            return;
+        }
+
+        // --- 2. Конец симуляции: осталось < размера партии ---
+        if (remaining > 0 && queueSize == remaining) {
             startHeatBatch(heatPoint);
             return;
         }
-        if (heatQueueStartTime != null && now - heatQueueStartTime >= HEAT_MAX_WAIT) {
+
+        if (heatQueueStartTime != null &&
+                now - heatQueueStartTime >= HEAT_MAX_WAIT &&
+                queueSize > 0) {
+
             startHeatBatch(heatPoint);
         }
     }
+
 
     private void startHeatBatch(ProcessingPoint heatPoint) {
 
         currentHeatBatch.clear();
 
-        while (!heatQueue.isEmpty() && currentHeatBatch.size() < HEAT_BATCH_SIZE) {
-            currentHeatBatch.add(heatQueue.poll());
+        while (!heatQueueManager.isEmpty() && currentHeatBatch.size() < HEAT_BATCH_SIZE) {
+            currentHeatBatch.add(heatQueueManager.poll());
         }
 
         heatQueueStartTime = null;
@@ -464,6 +510,32 @@ public class ProcessEngine extends Engine {
 
         if (!heatPoint.isReserved()) {
             heatPoint.beginService();
+        }
+    }
+
+    private void tryStartGrinding() {
+        List<ProcessingPoint> grinders = processingPointsByType.get("Grinding");
+        if (grinders == null) return;
+
+        for (ProcessingPoint p : grinders) {
+            if (!p.isReserved() && !grindingQueueManager.isEmpty()) {
+                Part next = grindingQueueManager.poll();
+                p.addQueue(next);
+                p.beginService();
+            }
+        }
+    }
+
+    private void tryStartQualityControl() {
+        List<ProcessingPoint> qcStations = processingPointsByType.get("QualityControl");
+        if (qcStations == null) return;
+
+        for (ProcessingPoint p : qcStations) {
+            if (!p.isReserved() && !qcQueueManager.isEmpty()) {
+                Part next = qcQueueManager.poll();
+                p.addQueue(next);
+                p.beginService();
+            }
         }
     }
 
