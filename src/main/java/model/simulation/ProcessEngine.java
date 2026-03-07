@@ -104,7 +104,7 @@ public class ProcessEngine extends Engine {
                     template.getJournals(),
                     template.getDiff(),
                     template.getHoles(),
-                    template.getHardness() );
+                    template.getHardness());
 
             p.setRouteTypes(template.getRouteTypes());
             parts.add(p);
@@ -159,7 +159,6 @@ public class ProcessEngine extends Engine {
     protected void runEvent(Event e) {
         switch ((EventType) e.getType()) {
             case ARRIVAL:
-
                 Part arrivingPart = getNextPart();
                 if (arrivingPart != null) {
                     arrivingPart.setStartTime(SimulationClock.getInstance().getTime());
@@ -186,48 +185,38 @@ public class ProcessEngine extends Engine {
                 currentPoint.addIdealTime(ideal);
                 currentPoint.incrementProcessedParts();
 
-                System.out.println("MACHINE STATS: " + currentPoint.getMachine().getName() + " actual=" + actual + " ideal=" + ideal);
-
                 String type = currentPoint.getMachine().getType();
 
-                // --- LATHE ---
-                if (type.equals("Lathe")) {
-                    latheProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                switch (type) {
 
-                // --- MILLING ---
-                if (type.equals("Milling")) {
-                    millingProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                    case "Lathe" -> {
+                        latheProcessor.handleFinish(currentPoint, finishedPart);
+                    }
 
-                // --- DRILLING ---
-                if (type.equals("Drilling")) {
-                    drillingProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                    case "Milling" -> {
+                        millingProcessor.handleFinish(currentPoint, finishedPart);
+                    }
 
-                // --- HEAT TREATMENT ---
-                if (type.equals("HeatTreatment")) {
-                    heatProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                    case "Drilling" -> {
+                        drillingProcessor.handleFinish(currentPoint, finishedPart);
+                    }
 
-                // --- GRINDING ---
-                if (type.equals("Grinding")) {
-                    grindingProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                    case "HeatTreatment" -> {
+                        heatProcessor.handleFinish(currentPoint, finishedPart);
+                    }
 
-                // --- QUALITY CONTROL ---
-                if (type.equals("QualityControl")) {
-                    qcProcessor.handleFinish(currentPoint, finishedPart);
-                    break;
-                }
+                    case "Grinding" -> {
+                        grindingProcessor.handleFinish(currentPoint, finishedPart);
+                    }
 
-                // --- ERROR ---
-                throw new RuntimeException("Unexpected machine type in FINISH: " + type);
+                    case "QualityControl" -> {
+                        qcProcessor.handleFinish(currentPoint, finishedPart);
+                    }
+
+                    default -> throw new RuntimeException(
+                            "Unexpected machine type in FINISH: " + type
+                    );
+                }
         }
     }
 
@@ -238,33 +227,71 @@ public class ProcessEngine extends Engine {
 
         while (true) {
 
-            // 1. Если нет событий и всё пусто — выходим
+            // === ОСТАНОВКА ===
+            if (!isRunning()) {
+                break;
+            }
+
+            // === ПАУЗА ===
+            synchronized (getPauseLock()) {
+                while (isPaused()) {
+                    try {
+                        getPauseLock().wait();
+                    } catch (InterruptedException ignored) {}
+                }
+            }
+
+            // === УСЛОВИЯ ЗАВЕРШЕНИЯ ===
             if (eventList.isEmpty() && !anyQueueNotEmpty() && !anyMachineBusy()) {
                 break;
             }
 
-            // 2. Если событий нет, но ещё есть очереди/занятые станки —
-            //    это странная ситуация, но чтобы не зависнуть, можно тоже выйти
             if (eventList.isEmpty()) {
                 break;
             }
 
-            // 3. Берём время следующего события и двигаем часы
+            // === ВРЕМЯ СЛЕДУЮЩЕГО СОБЫТИЯ ===
             Double nextTime = eventList.getNextTime();
-            if (nextTime == null) {
-                break;
-            }
+            if (nextTime == null) break;
+
             clock.setTime(nextTime);
 
-            // 4. Обрабатываем все события с этим временем
-            while (!eventList.isEmpty()
-                    && nextTime.equals(eventList.getNextTime())) {
+            // === ОБРАБОТКА ВСЕХ СОБЫТИЙ С ЭТИМ ВРЕМЕНЕМ ===
+            while (!eventList.isEmpty() && nextTime.equals(eventList.getNextTime())) {
+
+                // Остановка
+                if (!isRunning()) {
+                    break;
+                }
+
+                // Пауза
+                synchronized (getPauseLock()) {
+                    while (isPaused()) {
+                        try {
+                            getPauseLock().wait();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                }
 
                 Event e = eventList.poll();
+                if (e == null) {
+                    continue; // защита от NPE
+                }
+
                 runEvent(e);
             }
 
-            // 5. После обработки событий пробуем запустить станки
+            // === ЗАДЕРЖКА ДЛЯ АНИМАЦИИ ===
+            if (getDelay() > 0) {
+                try {
+                    Thread.sleep(getDelay());
+                } catch (InterruptedException ignored) {}
+            }
+
+            // === ЗАПУСК СТАНКОВ ===
             for (ProcessingPoint p : processingPointsByType.get("Lathe")) {
                 latheProcessor.tryStartLathe(p);
             }
@@ -274,16 +301,18 @@ public class ProcessEngine extends Engine {
             for (ProcessingPoint p : processingPointsByType.get("Drilling")) {
                 drillingProcessor.tryStartDrilling(p);
             }
+
             tryStartHeatTreatment();
+
             for (ProcessingPoint p : processingPointsByType.get("Grinding")) {
                 grindingProcessor.tryStartGrinding(p);
             }
             for (ProcessingPoint p : processingPointsByType.get("QualityControl")) {
                 qcProcessor.tryStartQC(p, qcQueue);
             }
-
         }
     }
+
 
     @Override
     public void results() {
@@ -292,7 +321,6 @@ public class ProcessEngine extends Engine {
         System.out.println("Accepted parts: " + acceptedParts.size());
         System.out.println("Rejected (trash): " + scrappedParts.size());
         System.out.println("Recycled (reworked): " + recycledParts.size());
-        printPerPartSummary();
 
     }
 
@@ -399,39 +427,4 @@ public class ProcessEngine extends Engine {
     public boolean isEmpty() {
         return eventList.isEmpty();
     }
-
-    private void printPerPartSummary() {
-        System.out.println("=== PER-PART QC SUMMARY ===");
-
-        // id -> [accepted, scrapped, recycled]
-        Map<Integer, int[]> stats = new HashMap<>();
-
-        for (Part p : acceptedParts) {
-            stats.computeIfAbsent(p.getId(), id -> new int[3])[0]++;
-        }
-        for (Part p : scrappedParts) {
-            stats.computeIfAbsent(p.getId(), id -> new int[3])[1]++;
-        }
-        for (Part p : recycledParts) {
-            stats.computeIfAbsent(p.getId(), id -> new int[3])[2]++;
-        }
-
-        // Отсортируем по id, чтобы было красиво
-        List<Integer> ids = new ArrayList<>(stats.keySet());
-        Collections.sort(ids);
-
-        for (Integer id : ids) {
-            int[] s = stats.get(id);
-            System.out.println(
-                    "Part " + id +
-                            " -> accepted: " + s[0] +
-                            ", scrapped: " + s[1] +
-                            ", recycled: " + s[2]
-            );
-        }
-
-        System.out.println("===============================");
-    }
-
-
 }

@@ -1,10 +1,21 @@
 package controller;
+
+import model.simulation.Engine;
+import model.simulation.ProcessEngine;
+
 /**
  * MainController serves as the central controller for the application,
  * managing general UI interactions, navigation, and high-level user commands,
  * while acting as a bridge between the View and Service layers.
  */
 public class MainController implements IControllerMtoV, IControllerVtoM {
+    private Engine engine;
+
+    public MainController() {
+        engine = ProcessEngine.getInstance(this);
+        engine.setDelay(10);
+    }
+
     @Override
     public void visualiseCustomer() {
         System.out.println("Part arrived");
@@ -22,12 +33,14 @@ public class MainController implements IControllerMtoV, IControllerVtoM {
 
     @Override
     public void increaseSpeed() {
-
+        long d = engine.getDelay();
+        engine.setDelay(Math.max(0, d - 50));
     }
 
     @Override
     public void decreaseSpeed() {
-
+        long d = engine.getDelay();
+        engine.setDelay(d + 50);
     }
 
     @Override
