@@ -8,6 +8,6 @@ package view;
  * This class serves as the visual starting point of the application,
  * allowing users to navigate to the simulation screen or configuration settings.
  */
-
 public class MainView {
+
 }

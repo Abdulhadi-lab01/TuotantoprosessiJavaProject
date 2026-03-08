@@ -1,7 +1,7 @@
 package model.simulation;
 
 import controller.IControllerMtoV;
-import controller.MainController;
+import controller.IControllerMtoV;
 
 import java.util.HashMap;
 import java.util.List;
@@ -9,12 +9,12 @@ import java.util.Map;
 
 public abstract class Engine extends Thread {
 
+    private final IControllerMtoV controller;
     private double simulationTime = 0;
     private long delay = 0;
 
     protected EventList eventList;
     protected Map<String, List<ProcessingPoint>> processingPointsByType = new HashMap<>();
-    protected MainController controller;
 
     private volatile boolean running = false;
     private volatile boolean paused = false;
@@ -22,7 +22,7 @@ public abstract class Engine extends Thread {
     private final Object pauseLock = new Object();
 
     public Engine(IControllerMtoV controller) {
-        this.controller = (MainController) controller;
+        this.controller = controller;
         this.eventList = new EventList();
     }
 
@@ -38,21 +38,37 @@ public abstract class Engine extends Thread {
     }
 
     public void stopSimulation() {
-        interruptedByUser = true;
+        System.out.println("[ENGINE] STOP requested by user");
+
         running = false;
-        resumeSimulation();
+        paused = false;
+
+        synchronized (pauseLock) {
+            pauseLock.notifyAll();
+        }
+
+        this.interrupt(); // прерывает sleep() и wait()
+
+        System.out.println("[ENGINE] Interrupt sent to simulation thread");
     }
 
     public void pauseSimulation() {
-        paused = true;
+        if (!paused) {
+            paused = true;
+            System.out.println("[ENGINE] Simulation PAUSED");
+        }
     }
 
     public void resumeSimulation() {
-        synchronized (pauseLock) {
+        if (paused) {
             paused = false;
-            pauseLock.notifyAll();
+            synchronized (pauseLock) {
+                pauseLock.notifyAll();
+            }
+            System.out.println("[ENGINE] Simulation RESUMED");
         }
     }
+
 
     public void setDelay(long delay) {
         this.delay = delay;
@@ -62,11 +78,11 @@ public abstract class Engine extends Thread {
         return delay;
     }
 
-    protected boolean isPaused() {
+    public boolean isPaused() {
         return paused;
     }
 
-    protected boolean isRunning() {
+    public boolean isRunning() {
         return running;
     }
 
@@ -128,4 +144,8 @@ public abstract class Engine extends Thread {
 
     // 🔥 simulate() теперь обязан быть реализован в ProcessEngine
     protected abstract void simulate();
+
+    public abstract void addListener(SimulationListener simulationListener);
+
+    public abstract void startSimulation();
 }

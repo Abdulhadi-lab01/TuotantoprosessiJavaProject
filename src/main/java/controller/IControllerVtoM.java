@@ -12,4 +12,6 @@ public interface IControllerVtoM {
     public int getHeatTreatmentCount();
     public int getGrindingCount();
     public int getQualityControlCount();
+
+    int getMachineCountForType(String type);
 }

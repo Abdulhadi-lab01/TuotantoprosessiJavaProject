@@ -1,7 +1,9 @@
 package controller;
 
+import model.entity.Machine;
+import model.entity.Part;
 import model.simulation.Engine;
-import model.simulation.ProcessEngine;
+import model.simulation.SimulationListener;
 
 /**
  * MainController serves as the central controller for the application,
@@ -12,8 +14,20 @@ public class MainController implements IControllerMtoV, IControllerVtoM {
     private Engine engine;
 
     public MainController() {
-        engine = ProcessEngine.getInstance(this);
+        //engine = ProcessEngine.getInstance(this);
         engine.setDelay(10);
+
+        engine.addListener(new SimulationListener() {
+            @Override
+            public void onPartArrived(Part part, Machine machine, double time) {
+                System.out.println("ARRIVED: " + part.getName() + " -> " + machine.getName());
+            }
+
+            @Override
+            public void onPartFinished(Part part, Machine machine, double time) {
+                System.out.println("FINISHED: " + part.getName() + " on " + machine.getName());
+            }
+        });
     }
 
     @Override
@@ -77,6 +91,7 @@ public class MainController implements IControllerMtoV, IControllerVtoM {
             default -> 1;
         };
     }
+
 
 
 

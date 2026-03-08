@@ -1,6 +1,6 @@
 package model.statistics;
 
-import controller.MainController;
+import controller.SimulationController;
 import model.entity.Part;
 import model.simulation.ProcessEngine;
 import model.simulation.ProcessingPoint;

@@ -34,7 +34,7 @@ public class Part {
         this.diff = diff;
         this.holes = holes;
         this.hardness = hardness;
-        this.id = counter++;
+        this.id = ++counter;
 
         routeTypes = List.of(
                 "Lathe",
@@ -119,6 +119,10 @@ public class Part {
     public void setMillingDone() { millingDone = true; }
 
     public void setDrillingDone() { drillingDone = true; }
+
+    public static void resetCounter() {
+        counter = 0;
+    }
 
     public void reportResults() {
         System.out.println("Part " + name + " finished at time " + finishTime);

@@ -8,6 +8,9 @@
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Keep JavaFX version here; do not tie to platform in the POM to keep the project neutral -->
+        <javafx.version>21</javafx.version>
     </properties>
 
     <dependencies>
@@ -16,5 +19,28 @@
         <artifactId>mariadb-java-client</artifactId>
         <version>3.3.3</version>
     </dependency>
+        <!-- Platform-neutral JavaFX dependencies; note: running requires appropriate JavaFX native libs at runtime (IDE or SDK) -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>app.Launcher</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

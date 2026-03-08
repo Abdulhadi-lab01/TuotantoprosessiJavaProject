@@ -1,36 +1,37 @@
 package model.simulation;
 
-import controller.MainController;
+import controller.IControllerMtoV;
+import controller.IControllerVtoM;
+import controller.SimulationController;
 import model.calculations.CalculationService;
 import model.dao.MachineDao;
 import model.dao.PartDao;
+import model.dao.StatisticsDao;
 import model.entity.Machine;
 import model.entity.Part;
 import model.simulation.processor.*;
 import model.simulation.queue.*;
+import model.statistics.SimulationStats;
 import model.util.random.AcceptingRate;
 
 import java.util.*;
 
-//import static model.simulation.EventType.HEAT_TIMEOUT;
-
 public class ProcessEngine extends Engine {
+
     private static ProcessEngine instance;
 
-    private final int TOTAL_PARTS = controller.getPartAmount();
+    // Две части контроллера
+    private final IControllerVtoM input;   // параметры от UI
+    private final IControllerMtoV output;  // вывод результатов
+
+    private int TOTAL_PARTS;
 
     private List<Part> parts;
     private List<Machine> machines;
-    //private int scrapSize = 0;
 
-    // Heating stage
     private final int HEAT_BATCH_SIZE = 5;
     private final double HEAT_MAX_WAIT = 60.0;
-    //private Double heatQueueStartTime = null;
-    //private int heatProcessed = 0;
-    //private List<Part> currentHeatBatch = new ArrayList<>();
 
-    // Quality Control stage queues
     private List<Part> acceptedParts = new ArrayList<>();
     private List<Part> scrappedParts = new ArrayList<>();
     private List<Part> recycledParts = new ArrayList<>();
@@ -38,14 +39,12 @@ public class ProcessEngine extends Engine {
 
     private List<ProcessingPoint> allProcessingPoints = new ArrayList<>();
 
-    // Добавляем функциональность для создания очередей
     private LatheQueueManager latheQueue = new LatheQueueManager();
     private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager();
     private HeatTreatmentQueueManager heatQueue = new HeatTreatmentQueueManager();
     private GrindingQueueManager grindingQueue = new GrindingQueueManager();
     private QualityControlQueueManager qcQueue = new QualityControlQueueManager();
 
-    // Add all processors
     private LatheProcessor latheProcessor;
     private MillingProcessor millingProcessor;
     private DrillingProcessor drillingProcessor;
@@ -53,16 +52,24 @@ public class ProcessEngine extends Engine {
     private GrindingProcessor grindingProcessor;
     private QualityControlProcessor qcProcessor;
 
+    private final List<SimulationListener> listeners = new ArrayList<>();
 
-    private ProcessEngine(MainController controller) {
-        super(controller);
+
+    // ✔ Правильный конструктор
+    private ProcessEngine(IControllerVtoM input, IControllerMtoV output) {
+        super(output);        // Engine получает выводную часть
+        this.input = input;   // ProcessEngine получает вводную часть
+        this.output = output;
+
+        this.TOTAL_PARTS = input.getPartAmount();
 
         PartDao partDao = new PartDao();
         MachineDao machineDao = new MachineDao();
         machines = machineDao.getAllMachines();
+
         for (Machine m : machines) {
 
-            int count = controller.getMachineCountForType(m.getType());
+            int count = input.getMachineCountForType(m.getType());
 
             for (int i = 1; i <= count; i++) {
 
@@ -94,8 +101,8 @@ public class ProcessEngine extends Engine {
                 "QualityControl"
         ));
 
-
         parts = new ArrayList<>();
+        Part.resetCounter();
         for (int i = 0; i < TOTAL_PARTS; i++) {
             Part p = new Part(
                     template.getName(),
@@ -128,16 +135,15 @@ public class ProcessEngine extends Engine {
                 grindingQueue
         );
         grindingProcessor = new GrindingProcessor(grindingQueue, qcQueue);
-
     }
 
-    public static ProcessEngine getInstance(MainController controller) {
+    // ✔ Исправленный getInstance
+    public static ProcessEngine getInstance(IControllerVtoM input, IControllerMtoV output) {
         if (instance == null) {
-            instance = new ProcessEngine(controller);
+            instance = new ProcessEngine(input, output);
         }
         return instance;
     }
-
 
     @Override
     protected void initialization() {
@@ -161,6 +167,12 @@ public class ProcessEngine extends Engine {
             case ARRIVAL:
                 Part arrivingPart = getNextPart();
                 if (arrivingPart != null) {
+
+                    // 🔵 УВЕДОМЛЯЕМ UI
+                    for (SimulationListener l : listeners) {
+                        l.onPartArrived(arrivingPart, null, SimulationClock.getInstance().getTime());
+                    }
+
                     arrivingPart.setStartTime(SimulationClock.getInstance().getTime());
 
                     latheQueue.enqueue(arrivingPart);
@@ -175,6 +187,11 @@ public class ProcessEngine extends Engine {
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
                 Part finishedPart = currentPoint.finishService();
+
+                // 🟢 УВЕДОМЛЯЕМ UI
+                for (SimulationListener l : listeners) {
+                    l.onPartFinished(finishedPart, currentPoint.getMachine(), SimulationClock.getInstance().getTime());
+                }
 
                 double now = SimulationClock.getInstance().getTime();
                 double actual = now - currentPoint.getLastStartTime();
@@ -224,12 +241,13 @@ public class ProcessEngine extends Engine {
     protected void simulate() {
 
         SimulationClock clock = SimulationClock.getInstance();
+        System.out.println("[ENGINE] Simulation thread started");
 
         while (true) {
 
             // === ОСТАНОВКА ===
             if (!isRunning()) {
-                break;
+                return;
             }
 
             // === ПАУЗА ===
@@ -237,22 +255,25 @@ public class ProcessEngine extends Engine {
                 while (isPaused()) {
                     try {
                         getPauseLock().wait();
-                    } catch (InterruptedException ignored) {}
+                    } catch (InterruptedException e) {
+                        System.out.println("[ENGINE] Interrupted while PAUSED → exiting");
+                        return; // поток прерван → выходим
+                    }
                 }
             }
 
             // === УСЛОВИЯ ЗАВЕРШЕНИЯ ===
             if (eventList.isEmpty() && !anyQueueNotEmpty() && !anyMachineBusy()) {
-                break;
+                return;
             }
 
             if (eventList.isEmpty()) {
-                break;
+                return;
             }
 
             // === ВРЕМЯ СЛЕДУЮЩЕГО СОБЫТИЯ ===
             Double nextTime = eventList.getNextTime();
-            if (nextTime == null) break;
+            if (nextTime == null) return;
 
             clock.setTime(nextTime);
 
@@ -261,7 +282,7 @@ public class ProcessEngine extends Engine {
 
                 // Остановка
                 if (!isRunning()) {
-                    break;
+                    return;
                 }
 
                 // Пауза
@@ -270,16 +291,14 @@ public class ProcessEngine extends Engine {
                         try {
                             getPauseLock().wait();
                         } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
+                            System.out.println("[ENGINE] Interrupted during SLEEP → exiting");
                             return;
                         }
                     }
                 }
 
                 Event e = eventList.poll();
-                if (e == null) {
-                    continue; // защита от NPE
-                }
+                if (e == null) continue;
 
                 runEvent(e);
             }
@@ -288,7 +307,9 @@ public class ProcessEngine extends Engine {
             if (getDelay() > 0) {
                 try {
                     Thread.sleep(getDelay());
-                } catch (InterruptedException ignored) {}
+                } catch (InterruptedException e) {
+                    return; // поток прерван → выходим
+                }
             }
 
             // === ЗАПУСК СТАНКОВ ===
@@ -313,16 +334,20 @@ public class ProcessEngine extends Engine {
         }
     }
 
-
     @Override
     public void results() {
-        controller.showEndTime(SimulationClock.getInstance().getTime());
+        output.showEndTime(SimulationClock.getInstance().getTime());
+
         System.out.println("=== QUALITY CONTROL SUMMARY ===");
         System.out.println("Accepted parts: " + acceptedParts.size());
         System.out.println("Rejected (trash): " + scrappedParts.size());
         System.out.println("Recycled (reworked): " + recycledParts.size());
 
+        // NEW: save statistics
+        SimulationStats stats = new SimulationStats(this);
+        new StatisticsDao().save(stats);
     }
+
 
     private Part getNextPart() {
         if (parts.isEmpty()) return null;
@@ -378,7 +403,7 @@ public class ProcessEngine extends Engine {
     }
 
     public int getAllParts() {
-        return controller.getPartAmount();
+        return input.getPartAmount();
     }
 
     public List<Part> getAcceptedParts() {
@@ -427,4 +452,27 @@ public class ProcessEngine extends Engine {
     public boolean isEmpty() {
         return eventList.isEmpty();
     }
+
+    public void addListener(SimulationListener l) {
+        listeners.add(l);
+    }
+
+    @Override
+    public void startSimulation() {
+        super.start();
+    }
+
+    public List<Machine> getAllMachines() {
+        List<Machine> list = new ArrayList<>();
+        for (ProcessingPoint p : allProcessingPoints) {
+            list.add(p.getMachine());
+        }
+        return list;
+    }
+
+    public static void reset() {
+        instance = null;
+    }
+
+
 }

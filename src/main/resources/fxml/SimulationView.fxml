@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="controller.SimulationController">
+    <left>
+        <VBox spacing="10">
+            <padding>
+                <Insets top="12" right="12" bottom="12" left="12" />
+            </padding>
+            <VBox spacing="6">
+                <Label text="Detail" />
+                <ComboBox fx:id="detailTypeCombo" prefWidth="180" />
+                <Label text="Quantity" />
+                <TextField fx:id="quantityField" prefWidth="180" />
+            </VBox>
+
+            <TitledPane text="Machines (count)" expanded="true">
+                <GridPane hgap="8" vgap="8">
+                    <padding>
+                        <Insets top="8" right="8" bottom="8" left="8" />
+                    </padding>
+                    <Label text="Lathe:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                    <Spinner fx:id="latheSpinner" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                    <Label text="Milling:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                    <Spinner fx:id="millingSpinner" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                    <Label text="Drilling:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                    <Spinner fx:id="drillingSpinner" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                    <Label text="Grinding:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                    <Spinner fx:id="grindingSpinner" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                </GridPane>
+            </TitledPane>
+
+            <HBox spacing="8" alignment="CENTER">
+                <Button fx:id="startBtn">
+                    <tooltip>
+                        <Tooltip text="Start" />
+                    </tooltip>
+                    <graphic><Label text="▶" /></graphic>
+                </Button>
+                <Button fx:id="accelBtn">
+                    <tooltip>
+                        <Tooltip text="Accelerate" />
+                    </tooltip>
+                    <graphic><Label text="⏩" /></graphic>
+                </Button>
+                <Button fx:id="slowBtn">
+                    <tooltip>
+                        <Tooltip text="Slow down" />
+                    </tooltip>
+                    <graphic><Label text="⏪" /></graphic>
+                </Button>
+                <Button fx:id="pauseBtn">
+                    <tooltip>
+                        <Tooltip text="Pause/Resume" />
+                    </tooltip>
+                    <graphic><Label text="⏸" /></graphic>
+                </Button>
+                <Button fx:id="stopBtn">
+                    <tooltip>
+                        <Tooltip text="Stop" />
+                    </tooltip>
+                    <graphic><Label text="■" /></graphic>
+                </Button>
+            </HBox>
+
+            <Button fx:id="statsBtn" text="Statistics" disable="true" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
+    <center>
+        <VBox spacing="6">
+            <padding>
+                <Insets top="12" right="12" bottom="12" left="12" />
+            </padding>
+            <StackPane prefHeight="420" prefWidth="820" style="-fx-background-color: #f7f7f7; -fx-border-color: #ccc;">
+                <Canvas fx:id="canvas" width="820" height="420" />
+            </StackPane>
+
+            <ProgressBar fx:id="progressBar" prefWidth="820" progress="0.0"/>
+        </VBox>
+    </center>
+</BorderPane>
