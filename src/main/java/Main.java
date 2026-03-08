@@ -35,12 +35,12 @@ public class Main { // Simulator using Java FX
 
         // 4. Запуск симуляции в отдельном потоке
         engine.start();
-        Thread.sleep(2000);
+        /*Thread.sleep(2000);
         engine.pauseSimulation();
         Thread.sleep(2000);
         engine.resumeSimulation();
         Thread.sleep(2000);
-        engine.stopSimulation();
+        engine.stopSimulation();*/
 
         // 5. Ждём завершения симуляции
         engine.waitUntilFinished();
