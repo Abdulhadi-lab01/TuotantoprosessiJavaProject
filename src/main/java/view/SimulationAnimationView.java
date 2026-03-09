@@ -15,8 +15,8 @@ import java.util.*;
 
 public class SimulationAnimationView {
 
-    private final Group root = new Group();      // ← единственный корневой контейнер
-    private final Group sceneRoot = new Group(); // ← всё масштабируется внутри него
+    private final Group root = new Group();      // всё, что масштабируется
+    private final Pane labelsLayer = new Pane(); // слой для лейблов поверх Canvas
 
     private Canvas backgroundCanvas;
     private Canvas dynamicCanvas;
@@ -32,8 +32,9 @@ public class SimulationAnimationView {
 
     private AnimationTimer timer;
 
-    private static final double BASE_WIDTH = 1300;
-    private static final double BASE_HEIGHT = 650;
+    // Реальный размер твоей картинки
+    private static final double BASE_WIDTH = 761;
+    private static final double BASE_HEIGHT = 641;
 
     private static class MovingPart {
         double x, y;
@@ -66,13 +67,11 @@ public class SimulationAnimationView {
         bg = backgroundCanvas.getGraphicsContext2D();
         dg = dynamicCanvas.getGraphicsContext2D();
 
-        sceneRoot.getChildren().addAll(backgroundCanvas, dynamicCanvas);
-
-        root.getChildren().add(sceneRoot); // ← только один контейнер
+        root.getChildren().addAll(backgroundCanvas, dynamicCanvas, labelsLayer);
     }
 
-    public Pane getRoot() {
-        return new Pane(root); // ← Pane только как оболочка для FXML
+    public Group getRoot() {
+        return root; // ← больше НИКАКИХ Pane поверх root
     }
 
     public void bindToPane(Pane pane) {
@@ -87,39 +86,43 @@ public class SimulationAnimationView {
                 pane.getHeight() / BASE_HEIGHT
         );
 
-        sceneRoot.setScaleX(scale);
-        sceneRoot.setScaleY(scale);
+        root.setScaleX(scale);
+        root.setScaleY(scale);
 
-        sceneRoot.setLayoutX(0);
-        sceneRoot.setLayoutY(0);
+        root.setLayoutX(0);
+        root.setLayoutY(0);
     }
 
     // === ФОН ===
     private void loadBackground() {
         Image img = new Image("img/process.png");
-        bg.drawImage(img, 0, 0);
+        bg.drawImage(img, 0, 0, BASE_WIDTH, BASE_HEIGHT);
     }
 
     // === КООРДИНАТЫ ===
     private void defineLayout() {
 
-        nodeCoords.put("Queue1", new Point2D(125, 255));
-        nodeCoords.put("Queue2", new Point2D(300, 255));
-        nodeCoords.put("Queue3", new Point2D(480, 255));
-        nodeCoords.put("Queue4", new Point2D(480, 315));
-        nodeCoords.put("Queue5", new Point2D(660, 255));
-        nodeCoords.put("Queue6", new Point2D(840, 255));
-        nodeCoords.put("Queue7", new Point2D(1020, 255));
+        // Очереди
+        nodeCoords.put("Queue1", new Point2D(65, 120));
+        nodeCoords.put("Queue2", new Point2D(305, 120));
+        nodeCoords.put("Queue3", new Point2D(385, 120));
+        nodeCoords.put("Queue4", new Point2D(466, 120));
+        nodeCoords.put("Queue5", new Point2D(585, 120));
+        nodeCoords.put("Queue6", new Point2D(705, 120));
+        nodeCoords.put("Queue7", new Point2D(705, 340));
 
-        nodeCoords.put("Lathe",    new Point2D(125, 175));
-        nodeCoords.put("Milling",  new Point2D(300, 175));
-        nodeCoords.put("Drilling", new Point2D(480, 175));
-        nodeCoords.put("Heating",  new Point2D(660, 175));
-        nodeCoords.put("Grinding", new Point2D(840, 175));
-        nodeCoords.put("Quality",  new Point2D(1020, 175));
+// Станки
+        nodeCoords.put("Lathe",    new Point2D(147, 149));
+        nodeCoords.put("Milling",  new Point2D(444, 10));
+        nodeCoords.put("Drilling", new Point2D(444, 237));
+        nodeCoords.put("Heating",  new Point2D(704, 10));
+        nodeCoords.put("Grinding", new Point2D(704, 227));
+        nodeCoords.put("Quality",  new Point2D(704, 447));
 
-        nodeCoords.put("Ready", new Point2D(1180, 130));
-        nodeCoords.put("Scrap", new Point2D(1180, 230));
+// Финальные
+        nodeCoords.put("Ready", new Point2D(570, 447));
+        nodeCoords.put("Scrap", new Point2D(694, 565));
+
     }
 
     // === LABELS ===
@@ -135,7 +138,7 @@ public class SimulationAnimationView {
             label.setLayoutX(p.getX() + 5);
             label.setLayoutY(p.getY() - 10);
 
-            sceneRoot.getChildren().add(label);
+            labelsLayer.getChildren().add(label);
 
             if (key.startsWith("Queue") || key.equals("Ready") || key.equals("Scrap")) {
                 queueLabels.put(key, label);
@@ -196,9 +199,14 @@ public class SimulationAnimationView {
     }
 
     public void setMachineProcessing(String machineName, Part p) {
-        Label l = machineLabels.get(machineName);
+        String key = machineName;
+        if ("QualityControl".equals(machineName)) {
+            key = "Quality";
+        }
+        Label l = machineLabels.get(key);
         if (l != null) l.setText(p == null ? "—" : "P" + p.getId());
     }
+
 
     public void setQueueCount(String queueName, int count) {
         Label l = queueLabels.get(queueName);
@@ -214,4 +222,42 @@ public class SimulationAnimationView {
         Label l = queueLabels.get("Scrap");
         l.setText(String.valueOf(Integer.parseInt(l.getText()) + 1));
     }
+
+    public void incrementQueue(String queueName) {
+        Label lbl = queueLabels.get(queueName);
+        if (lbl == null) return;
+
+        int current = parseIntSafe(lbl.getText());
+        lbl.setText(String.valueOf(current + 1));
+    }
+
+    public void decrementQueue(String queueName) {
+        Label lbl = queueLabels.get(queueName);
+        if (lbl == null) return;
+
+        int current = parseIntSafe(lbl.getText());
+        int next = Math.max(0, current - 1); // защита от отрицательных значений
+        lbl.setText(String.valueOf(next));
+    }
+
+    private int parseIntSafe(String text) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public void resetAll() {
+        // очереди и финальные
+        for (Label l : queueLabels.values()) {
+            l.setText("0");
+        }
+        // станки
+        for (Label l : machineLabels.values()) {
+            l.setText("—");
+        }
+        movingParts.clear();
+    }
+
 }

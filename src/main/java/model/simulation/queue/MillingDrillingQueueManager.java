@@ -2,14 +2,29 @@ package model.simulation.queue;
 
 import model.entity.Part;
 import model.simulation.SimulationClock;
+import model.simulation.SimulationListener;
 
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Queue;
 
 public class MillingDrillingQueueManager {
 
     private final Queue<Part> millingQueue = new LinkedList<>();
     private final Queue<Part> drillingQueue = new LinkedList<>();
+    private final List<SimulationListener> listeners;
+
+    public MillingDrillingQueueManager(List<SimulationListener> listeners) {
+        this.listeners = listeners;
+    }
+
+    private void log(String msg) {
+        System.out.println(msg);
+        double t = SimulationClock.getInstance().getTime();
+        for (SimulationListener l : listeners) {
+            l.onLogEvent(msg, t);
+        }
+    }
 
     // === ПОСЛЕ ТОКАРКИ ===
     public void enqueueAfterLathe(Part part, boolean millingFree) {
@@ -34,7 +49,7 @@ public class MillingDrillingQueueManager {
 
     // === MILLING ===
     public void enqueueForMilling(Part part) {
-        System.out.println("MD_MILL IN: Part " + part.getId()
+        log("MD_MILL IN: Part " + part.getId()
                 + " entered MILLING queue at time " + SimulationClock.getInstance().getTime());
         millingQueue.add(part);
     }
@@ -42,7 +57,7 @@ public class MillingDrillingQueueManager {
     public Part nextForMilling() {
         Part p = millingQueue.poll();
         if (p != null) {
-            System.out.println("MD_MILL OUT: Part " + p.getId()
+            log("MD_MILL OUT: Part " + p.getId()
                     + " left MILLING queue at time " + SimulationClock.getInstance().getTime());
         }
         return p;

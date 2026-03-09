@@ -38,12 +38,13 @@ public class ProcessEngine extends Engine {
     private AcceptingRate acceptingRate = new AcceptingRate();
 
     private List<ProcessingPoint> allProcessingPoints = new ArrayList<>();
+    private final List<SimulationListener> listeners = new ArrayList<>();
 
-    private LatheQueueManager latheQueue = new LatheQueueManager();
-    private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager();
-    private HeatTreatmentQueueManager heatQueue = new HeatTreatmentQueueManager();
-    private GrindingQueueManager grindingQueue = new GrindingQueueManager();
-    private QualityControlQueueManager qcQueue = new QualityControlQueueManager();
+    private LatheQueueManager latheQueue = new LatheQueueManager(listeners);
+    private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager(listeners);
+    private HeatTreatmentQueueManager heatQueue = new HeatTreatmentQueueManager(listeners);
+    private GrindingQueueManager grindingQueue = new GrindingQueueManager(listeners);
+    private QualityControlQueueManager qcQueue = new QualityControlQueueManager(listeners);
 
     private LatheProcessor latheProcessor;
     private MillingProcessor millingProcessor;
@@ -51,9 +52,6 @@ public class ProcessEngine extends Engine {
     private HeatTreatmentProcessor heatProcessor;
     private GrindingProcessor grindingProcessor;
     private QualityControlProcessor qcProcessor;
-
-    private final List<SimulationListener> listeners = new ArrayList<>();
-
 
     // ✔ Правильный конструктор
     private ProcessEngine(IControllerVtoM input, IControllerMtoV output) {
@@ -472,8 +470,13 @@ public class ProcessEngine extends Engine {
     }
 
     public static void reset() {
+        if (instance != null) {
+            instance.stopSimulation();
+            SimulationClock.getInstance().reset();
+        }
         instance = null;
     }
+
 
     public boolean isAccepted(Part p) {
         return acceptedParts.contains(p);

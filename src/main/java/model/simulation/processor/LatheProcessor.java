@@ -26,6 +26,8 @@ public class LatheProcessor implements MachineHandler {
         mdQueue.enqueueAfterLathe(part, millingFree);
     }
 
+
+
     public void tryStartLathe(ProcessingPoint point) {
         if (!point.isReserved() && !latheQueue.isEmpty()) {
             Part next = latheQueue.dequeue();

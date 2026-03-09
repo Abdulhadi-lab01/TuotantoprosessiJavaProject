@@ -3,6 +3,7 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 
+<?import javafx.scene.canvas.Canvas?>
 <BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="controller.SimulationController">
     <left>
         <VBox spacing="10">
@@ -70,20 +71,12 @@
     </left>
 
     <center>
-        <VBox spacing="6" maxWidth="820">
+        <VBox spacing="6">
             <padding>
                 <Insets top="12" right="12" bottom="12" left="12" />
             </padding>
-
-            <StackPane maxWidth="820" maxHeight="420">
-                <Pane fx:id="animationPane"
-                      prefWidth="820"
-                      prefHeight="420"
-                      minWidth="820"
-                      minHeight="420"
-                      maxWidth="820"
-                      maxHeight="420"
-                      style="-fx-background-color: #f7f7f7; -fx-border-color: #ccc;" />
+            <StackPane fx:id="animationPane" prefHeight="420" prefWidth="500" style="-fx-background-color: #f7f7f7; -fx-border-color: #ccc;">
+                <Canvas fx:id="canvas" width="500" height="420" />
             </StackPane>
 
             <ProgressBar fx:id="progressBar" prefWidth="820" progress="0.0"/>

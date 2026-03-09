@@ -2,10 +2,8 @@ package controller;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.StackPane;
 import model.entity.Machine;
 import model.entity.Part;
 import model.simulation.Engine;
@@ -13,7 +11,10 @@ import model.simulation.ProcessEngine;
 import model.simulation.SimulationListener;
 import view.SimulationAnimationView;
 
-public class SimulationController implements IControllerVtoM, IControllerMtoV {
+import java.util.HashMap;
+import java.util.Map;
+
+public class SimulationController implements IControllerVtoM, IControllerMtoV, SimulationListener {
 
     @FXML private ComboBox<String> detailTypeCombo;
     @FXML private TextField quantityField;
@@ -37,7 +38,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
     private Engine engine;
     private boolean paused = false;
 
-    // === ИНИЦИАЛИЗАЦИЯ UI ===
+    // карта: id детали → последняя очередь, куда она заходила
+    private final Map<Integer, String> lastQueueByPartId = new HashMap<>();
+
     @FXML
     public void initialize() {
         detailTypeCombo.getItems().addAll("Shaft-A", "Shaft-B", "Shaft-C");
@@ -55,35 +58,31 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
         pauseBtn.setOnAction(e -> togglePause());
         stopBtn.setOnAction(e -> stopSimulation());
 
-        // === ВСТРАИВАЕМ НОВУЮ АНИМАЦИЮ ===
         animationView = new SimulationAnimationView();
         animationPane.getChildren().add(animationView.getRoot());
         animationView.bindToPane(animationPane);
     }
 
-
     // === ЗАПУСК СИМУЛЯЦИИ ===
     public void startSimulation() {
 
-        // 1) Если симуляция существует и стоит на паузе — просто продолжаем
         if (engine != null && engine.isPaused()) {
             paused = false;
             engine.resumeSimulation();
-            System.out.println("[CONTROLLER] Resume simulation");
             return;
         }
 
-        // 2) Если симуляция идёт — сначала останавливаем её
         stopSimulation();
         paused = false;
 
-        // 3) Запускаем новую симуляцию
+        // сброс визуала
+        animationView.resetAll();
+        lastQueueByPartId.clear();
+
         ProcessEngine.reset();
         engine = ProcessEngine.getInstance(this, this);
+        engine.setDelay(300);
 
-        engine.setDelay(20);
-
-        // === ПОДКЛЮЧАЕМ СОБЫТИЯ К АНИМАЦИИ ===
         engine.addListener(new SimulationListener() {
 
             @Override
@@ -95,42 +94,68 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
             public void onPartFinished(Part part, Machine machine, double time) {
                 Platform.runLater(() -> handleFinish(part, machine));
             }
+
+            @Override
+            public void onLogEvent(String message, double time) {
+                Platform.runLater(() -> handleLog(message));
+            }
         });
 
         engine.startSimulation();
-        System.out.println("[CONTROLLER] New simulation started");
     }
 
-    // === ОБРАБОТКА СОБЫТИЙ ОТ СИМУЛЯТОРА ===
-
+    // === ОБРАБОТКА ПРИБЫТИЯ НА СТАНОК ===
     private void handleArrival(Part part, Machine machine) {
-        String machineName = machine.getType();
 
-        // Обновляем рамочку возле станка
+        if (machine == null) return;
+
+        String machineName = machine.getType();
         animationView.setMachineProcessing(machineName, part);
 
-        // Двигаем деталь из очереди к станку
-        String queueName = getQueueForMachine(machineName);
-        if (queueName != null) {
-            animationView.movePart(part, queueName, machineName);
+        String fromQueue = lastQueueByPartId.get(part.getId());
+        if (fromQueue == null) {
+            fromQueue = getQueueForMachine(machineName);
+        }
+
+        // Queue2 → Milling/Drilling
+        if ("Queue2".equals(fromQueue)) {
+
+            if ("Milling".equals(machineName)) {
+                animationView.movePart(part, "Queue2", "Milling");
+            } else if ("Drilling".equals(machineName)) {
+                animationView.movePart(part, "Queue2", "Drilling");
+            }
+
+            return;
+        }
+
+        // обычное движение
+        if (fromQueue != null) {
+            animationView.movePart(part, fromQueue, machineName);
         }
     }
 
+    // === ОБРАБОТКА ЗАВЕРШЕНИЯ ОБРАБОТКИ ===
     private void handleFinish(Part part, Machine machine) {
         String machineName = machine.getType();
 
-        // Станок освобождается
         animationView.setMachineProcessing(machineName, null);
 
-        // Куда идёт деталь дальше?
         switch (machineName) {
-            case "Lathe" -> animationView.movePart(part, "Lathe", "Queue2");
-            case "Milling" -> animationView.movePart(part, "Milling", "Queue3");
-            case "Drilling" -> animationView.movePart(part, "Drilling", "Queue5");
-            case "Heating" -> animationView.movePart(part, "Heating", "Queue6");
-            case "Grinding" -> animationView.movePart(part, "Grinding", "Queue7");
-            case "QualityControl" -> {
 
+            case "Lathe" -> {
+                animationView.movePart(part, "Lathe", "Queue2");
+            }
+
+            case "Milling" -> animationView.movePart(part, "Milling", "Queue3");
+
+            case "Drilling" -> animationView.movePart(part, "Drilling", "Queue4");
+
+            case "HeatTreatment" -> animationView.movePart(part, "Heating", "Queue6");
+
+            case "Grinding" -> animationView.movePart(part, "Grinding", "Queue7");
+
+            case "QualityControl" -> {
                 ProcessEngine pe = (ProcessEngine) engine;
 
                 if (pe.isAccepted(part)) {
@@ -142,11 +167,88 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
                     animationView.movePart(part, "Quality", "Scrap");
                 }
                 else if (pe.isRecycled(part)) {
-                    // назад на шлифовку
                     animationView.movePart(part, "Quality", "Queue6");
                 }
             }
+        }
+    }
 
+
+    // === ОБРАБОТКА ЛОГОВ ОЧЕРЕДЕЙ ===
+    private void handleLog(String message) {
+
+        Integer partId = extractPartId(message);
+
+        // LATHE → Queue1
+        if (message.startsWith("LATHE_QUEUE IN")) {
+            animationView.incrementQueue("Queue1");
+            lastQueueByPartId.put(partId, "Queue1");
+        } else if (message.startsWith("LATHE_QUEUE OUT")) {
+            animationView.decrementQueue("Queue1");
+        }
+
+        // Queue2 (виртуальная)
+        if (message.startsWith("QUEUE2 IN")) {
+            animationView.incrementQueue("Queue2");
+            lastQueueByPartId.put(partId, "Queue2");
+        } else if (message.startsWith("QUEUE2 OUT")) {
+            animationView.decrementQueue("Queue2");
+        }
+
+        // MILLING → Queue4
+        if (message.startsWith("MD_MILL IN")) {
+            animationView.incrementQueue("Queue4");
+            lastQueueByPartId.put(partId, "Queue4");
+        } else if (message.startsWith("MD_MILL OUT")) {
+            animationView.decrementQueue("Queue4");
+        }
+
+        // DRILLING → Queue3
+        if (message.startsWith("MD_DRILL IN")) {
+            animationView.incrementQueue("Queue3");
+            lastQueueByPartId.put(partId, "Queue3");
+        } else if (message.startsWith("MD_DRILL OUT")) {
+            animationView.decrementQueue("Queue3");
+        }
+
+        // HEAT → Queue5
+        if (message.startsWith("HEAT_QUEUE IN")) {
+            animationView.incrementQueue("Queue5");
+            lastQueueByPartId.put(partId, "Queue5");
+        } else if (message.startsWith("HEAT_QUEUE OUT")) {
+            animationView.decrementQueue("Queue5");
+        }
+
+        // GRIND → Queue6
+        if (message.startsWith("GRIND_QUEUE IN")) {
+            animationView.incrementQueue("Queue6");
+            lastQueueByPartId.put(partId, "Queue6");
+        } else if (message.startsWith("GRIND_QUEUE OUT")) {
+            animationView.decrementQueue("Queue6");
+        }
+
+        // QC → Queue7
+        if (message.startsWith("QC_QUEUE IN")) {
+            animationView.incrementQueue("Queue7");
+            lastQueueByPartId.put(partId, "Queue7");
+        } else if (message.startsWith("QC_QUEUE OUT")) {
+            animationView.decrementQueue("Queue7");
+        }
+    }
+
+
+    private Integer extractPartId(String msg) {
+        int idx = msg.indexOf("Part ");
+        if (idx < 0) return null;
+
+        int start = idx + 5;
+        int end = start;
+        while (end < msg.length() && Character.isDigit(msg.charAt(end))) end++;
+
+        try {
+            return Integer.parseInt(msg.substring(start, end));
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -164,26 +266,20 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
 
     // === КНОПКИ ===
     @Override
-    public void increaseSpeed() {
-        adjustSpeed(0.7);
-    }
+    public void increaseSpeed() { adjustSpeed(0.7); }
 
     @Override
-    public void decreaseSpeed() {
-        adjustSpeed(1.3);
-    }
+    public void decreaseSpeed() { adjustSpeed(1.3); }
 
     private void adjustSpeed(double factor) {
         if (engine == null) return;
-        long d = engine.getDelay();
-        engine.setDelay((long)(d * factor));
+        engine.setDelay((long)(engine.getDelay() * factor));
     }
 
     private void togglePause() {
         if (engine == null) return;
 
         paused = !paused;
-
         if (paused) engine.pauseSimulation();
         else engine.resumeSimulation();
     }
@@ -191,49 +287,20 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
     private void stopSimulation() {
         if (engine != null) {
             engine.stopSimulation();
-            try {
-                engine.join();
-            } catch (InterruptedException ignored) {}
+            try { engine.join(); } catch (InterruptedException ignored) {}
             engine = null;
         }
         paused = false;
     }
 
-    // === РЕАЛИЗАЦИЯ ИНТЕРФЕЙСОВ ===
-    @Override
-    public int getPartAmount() {
-        return Integer.parseInt(quantityField.getText());
-    }
-
-    @Override
-    public int getLatheCount() {
-        return latheSpinner.getValue();
-    }
-
-    @Override
-    public int getMillingCount() {
-        return millingSpinner.getValue();
-    }
-
-    @Override
-    public int getDrillingCount() {
-        return drillingSpinner.getValue();
-    }
-
-    @Override
-    public int getGrindingCount() {
-        return grindingSpinner.getValue();
-    }
-
-    @Override
-    public int getHeatTreatmentCount() {
-        return 1;
-    }
-
-    @Override
-    public int getQualityControlCount() {
-        return 1;
-    }
+    // === ИНТЕРФЕЙСЫ ===
+    @Override public int getPartAmount() { return Integer.parseInt(quantityField.getText()); }
+    @Override public int getLatheCount() { return latheSpinner.getValue(); }
+    @Override public int getMillingCount() { return millingSpinner.getValue(); }
+    @Override public int getDrillingCount() { return drillingSpinner.getValue(); }
+    @Override public int getGrindingCount() { return grindingSpinner.getValue(); }
+    @Override public int getHeatTreatmentCount() { return 1; }
+    @Override public int getQualityControlCount() { return 1; }
 
     @Override
     public int getMachineCountForType(String type) {
@@ -254,7 +321,20 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
     }
 
     @Override
-    public void visualiseCustomer() {
-        // если понадобится — добавим
+    public void visualiseCustomer() {}
+
+    @Override
+    public void onPartArrived(Part part, Machine machine, double time) {
+
+    }
+
+    @Override
+    public void onPartFinished(Part part, Machine machine, double time) {
+
+    }
+
+    @Override
+    public void onLogEvent(String message, double time) {
+
     }
 }
