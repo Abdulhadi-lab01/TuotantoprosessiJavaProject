@@ -106,4 +106,8 @@ public class SimulationStats {
         return sb.toString();
     }
 
+    public ProcessEngine getEngine() {
+        return engine;
+    }
+
 }

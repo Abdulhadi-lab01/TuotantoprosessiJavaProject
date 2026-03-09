@@ -2,15 +2,21 @@ package controller;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.Pane;
+import javafx.stage.Stage;
 import model.dao.PartDao;
 import model.entity.Machine;
 import model.entity.Part;
 import model.simulation.Engine;
 import model.simulation.ProcessEngine;
 import model.simulation.SimulationListener;
+import model.statistics.SimulationStats;
 import view.SimulationAnimationView;
+import view.StatisticsController;
 
 import java.util.HashMap;
 import java.util.List;
@@ -31,6 +37,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     @FXML private Button slowBtn;
     @FXML private Button pauseBtn;
     @FXML private Button stopBtn;
+    @FXML private Button statsBtn;
 
     @FXML private ProgressBar progressBar;
 
@@ -63,6 +70,8 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         slowBtn.setOnAction(e -> decreaseSpeed());
         pauseBtn.setOnAction(e -> togglePause());
         stopBtn.setOnAction(e -> stopSimulation());
+        statsBtn.setOnAction(e -> openStatisticsWindow());
+        statsBtn.setDisable(true);
 
         animationView = new SimulationAnimationView();
         animationPane.getChildren().add(animationView.getRoot());
@@ -245,7 +254,6 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         }
     }
 
-
     // === ОБРАБОТКА ЛОГОВ ОЧЕРЕДЕЙ ===
     private void handleLog(String message) {
 
@@ -400,6 +408,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     @Override
     public void showEndTime(double time) {
         System.out.println("Simulation finished at: " + time);
+        statsBtn.setDisable(false);
     }
 
     @Override
@@ -420,4 +429,28 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     public void onLogEvent(String message, double time) {
 
     }
+
+    private void openStatisticsWindow() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/statistics.fxml"));
+            Parent root = loader.load();
+
+            // создаём stats
+            SimulationStats stats = new SimulationStats((ProcessEngine) engine);
+
+            // передаём в контроллер
+            StatisticsController controller = loader.getController();
+            controller.setStats(stats);
+
+            Stage stage = new Stage();
+            stage.setTitle("Simulation Statistics");
+            stage.setScene(new Scene(root));
+            stage.show();
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    }
+
+
 }

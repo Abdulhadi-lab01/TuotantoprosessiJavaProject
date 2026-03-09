@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.chart.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="view.StatisticsController"
+            prefWidth="800" prefHeight="600">
+
+    <top>
+        <VBox spacing="10" style="-fx-padding: 10;">
+            <Label text="Simulation Statistics" style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+
+            <HBox spacing="20">
+                <Label fx:id="avgTimeLabel" text="Avg part completion time:"/>
+                <Label fx:id="avgBlockLabel" text="Avg block time:"/>
+                <Label fx:id="efficiencyLabel" text="Factory efficiency:"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <HBox spacing="20" style="-fx-padding: 10;">
+            <BarChart fx:id="busyChart" prefWidth="400" prefHeight="400">
+                <xAxis>
+                    <CategoryAxis label="Machine"/>
+                </xAxis>
+                <yAxis>
+                    <NumberAxis label="Busy time"/>
+                </yAxis>
+            </BarChart>
+
+            <PieChart fx:id="qcPie" prefWidth="300" prefHeight="300"/>
+        </HBox>
+    </center>
+
+</BorderPane>
