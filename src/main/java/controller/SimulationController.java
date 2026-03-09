@@ -2,18 +2,16 @@ package controller;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.paint.Color;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import model.entity.Machine;
 import model.entity.Part;
 import model.simulation.Engine;
 import model.simulation.ProcessEngine;
 import model.simulation.SimulationListener;
-
-import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
+import view.SimulationAnimationView;
 
 public class SimulationController implements IControllerVtoM, IControllerMtoV {
 
@@ -32,23 +30,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
     @FXML private Button stopBtn;
 
     @FXML private ProgressBar progressBar;
-    @FXML private Canvas canvas;
 
-    // === ВИЗУАЛЬНЫЕ ДАННЫЕ ===
-    private static class VisualPart {
-        double x, y;
-        double targetX, targetY;
-        boolean finished = false;
-
-        VisualPart(double x, double y) {
-            this.x = x;
-            this.y = y;
-        }
-    }
-
-    private final Map<Part, VisualPart> visualParts = new HashMap<>();
-    private final List<VisualPart> activeParts = new CopyOnWriteArrayList<>();
-    private final Map<Machine, double[]> machineCoords = new HashMap<>();
+    @FXML private Pane animationPane;
+    private SimulationAnimationView animationView;
 
     private Engine engine;
     private boolean paused = false;
@@ -71,8 +55,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
         pauseBtn.setOnAction(e -> togglePause());
         stopBtn.setOnAction(e -> stopSimulation());
 
-        drawStatic();
+        // === ВСТРАИВАЕМ НОВУЮ АНИМАЦИЮ ===
+        animationView = new SimulationAnimationView();
+        animationPane.getChildren().add(animationView.getRoot());
+        animationView.bindToPane(animationPane);
     }
+
 
     // === ЗАПУСК СИМУЛЯЦИИ ===
     public void startSimulation() {
@@ -86,7 +74,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
         }
 
         // 2) Если симуляция идёт — сначала останавливаем её
-        stopSimulation(); // теперь поток гарантированно завершён
+        stopSimulation();
         paused = false;
 
         // 3) Запускаем новую симуляцию
@@ -95,13 +83,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
 
         engine.setDelay(20);
 
-        visualParts.clear();
-        activeParts.clear();
-        machineCoords.clear();
-
-        buildMachineLayout();
-
+        // === ПОДКЛЮЧАЕМ СОБЫТИЯ К АНИМАЦИИ ===
         engine.addListener(new SimulationListener() {
+
             @Override
             public void onPartArrived(Part part, Machine machine, double time) {
                 Platform.runLater(() -> handleArrival(part, machine));
@@ -114,12 +98,71 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
         });
 
         engine.startSimulation();
-        startAnimationLoop();
-
         System.out.println("[CONTROLLER] New simulation started");
     }
 
+    // === ОБРАБОТКА СОБЫТИЙ ОТ СИМУЛЯТОРА ===
 
+    private void handleArrival(Part part, Machine machine) {
+        String machineName = machine.getType();
+
+        // Обновляем рамочку возле станка
+        animationView.setMachineProcessing(machineName, part);
+
+        // Двигаем деталь из очереди к станку
+        String queueName = getQueueForMachine(machineName);
+        if (queueName != null) {
+            animationView.movePart(part, queueName, machineName);
+        }
+    }
+
+    private void handleFinish(Part part, Machine machine) {
+        String machineName = machine.getType();
+
+        // Станок освобождается
+        animationView.setMachineProcessing(machineName, null);
+
+        // Куда идёт деталь дальше?
+        switch (machineName) {
+            case "Lathe" -> animationView.movePart(part, "Lathe", "Queue2");
+            case "Milling" -> animationView.movePart(part, "Milling", "Queue3");
+            case "Drilling" -> animationView.movePart(part, "Drilling", "Queue5");
+            case "Heating" -> animationView.movePart(part, "Heating", "Queue6");
+            case "Grinding" -> animationView.movePart(part, "Grinding", "Queue7");
+            case "QualityControl" -> {
+
+                ProcessEngine pe = (ProcessEngine) engine;
+
+                if (pe.isAccepted(part)) {
+                    animationView.incrementReady();
+                    animationView.movePart(part, "Quality", "Ready");
+                }
+                else if (pe.isScrapped(part)) {
+                    animationView.incrementScrap();
+                    animationView.movePart(part, "Quality", "Scrap");
+                }
+                else if (pe.isRecycled(part)) {
+                    // назад на шлифовку
+                    animationView.movePart(part, "Quality", "Queue6");
+                }
+            }
+
+        }
+    }
+
+    private String getQueueForMachine(String machineName) {
+        return switch (machineName) {
+            case "Lathe" -> "Queue1";
+            case "Milling" -> "Queue2";
+            case "Drilling" -> "Queue3";
+            case "Heating" -> "Queue5";
+            case "Grinding" -> "Queue6";
+            case "QualityControl" -> "Queue7";
+            default -> null;
+        };
+    }
+
+    // === КНОПКИ ===
     @Override
     public void increaseSpeed() {
         adjustSpeed(0.7);
@@ -130,103 +173,8 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
         adjustSpeed(1.3);
     }
 
-    // === ОБРАБОТКА СОБЫТИЙ ===
-    private void handleArrival(Part part, Machine machine) {
-        double[] coords = machineCoords.get(machine);
-        if (coords == null) return;
-
-        VisualPart vp = new VisualPart(40, canvas.getHeight() / 2);
-        vp.targetX = coords[0];
-        vp.targetY = coords[1];
-
-        visualParts.put(part, vp);
-        activeParts.add(vp);
-    }
-
-    private void handleFinish(Part part, Machine machine) {
-        VisualPart vp = visualParts.get(part);
-        if (vp != null) vp.finished = true;
-    }
-
-    // === АНИМАЦИЯ ===
-    private void startAnimationLoop() {
-        Thread t = new Thread(() -> {
-            while (engine != null && engine.isRunning()) {
-                if (!paused) {
-                    animateParts();
-                    Platform.runLater(this::draw);
-                }
-                try { Thread.sleep(30); } catch (Exception ignored) {}
-            }
-        });
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private void animateParts() {
-        for (VisualPart vp : activeParts) {
-            if (vp.finished) {
-                activeParts.remove(vp);
-                continue;
-            }
-
-            double dx = vp.targetX - vp.x;
-            double dy = vp.targetY - vp.y;
-            double dist = Math.sqrt(dx*dx + dy*dy);
-
-            if (dist > 1) {
-                vp.x += dx / dist * 2;
-                vp.y += dy / dist * 2;
-            }
-        }
-    }
-
-    // === РИСОВАНИЕ ===
-    private void drawStatic() {
-        GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(Color.LIGHTGRAY);
-        g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        g.setFill(Color.BLACK);
-        g.fillText("Press Start to begin simulation", 20, 20);
-    }
-
-    private void draw() {
-        GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(Color.WHITE);
-        g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
-
-        g.setFill(Color.LIGHTBLUE);
-        for (double[] c : machineCoords.values()) {
-            g.fillRoundRect(c[0] - 40, c[1] - 20, 80, 40, 10, 10);
-        }
-
-        g.setFill(Color.ORANGE);
-        for (VisualPart vp : activeParts) {
-            g.fillOval(vp.x - 5, vp.y - 5, 10, 10);
-        }
-    }
-
-    // === РАЗМЕТКА СТАНКОВ ===
-    private void buildMachineLayout() {
-        double w = canvas.getWidth();
-        double h = canvas.getHeight();
-
-        double[] cols = { w * 0.10, w * 0.30, w * 0.50, w * 0.70, w * 0.90 };
-
-        List<Machine> machines = ((ProcessEngine) engine).getAllMachines();
-
-        int i = 0;
-        for (Machine m : machines) {
-            double x = cols[Math.min(i, cols.length - 1)];
-            double y = h * (0.1 + 0.15 * (i % 5));
-            machineCoords.put(m, new double[]{x, y});
-            i++;
-        }
-    }
-
-
-    // === КНОПКИ ===
     private void adjustSpeed(double factor) {
+        if (engine == null) return;
         long d = engine.getDelay();
         engine.setDelay((long)(d * factor));
     }
@@ -236,29 +184,20 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV {
 
         paused = !paused;
 
-        if (paused) {
-            engine.pauseSimulation();   // ставим модель на паузу
-        } else {
-            engine.resumeSimulation();  // продолжаем модель
-        }
+        if (paused) engine.pauseSimulation();
+        else engine.resumeSimulation();
     }
-
 
     private void stopSimulation() {
         if (engine != null) {
             engine.stopSimulation();
-
-            // ЖДЁМ, пока поток завершится
             try {
                 engine.join();
             } catch (InterruptedException ignored) {}
-
-            engine = null; // ВАЖНО!
+            engine = null;
         }
-
         paused = false;
     }
-
 
     // === РЕАЛИЗАЦИЯ ИНТЕРФЕЙСОВ ===
     @Override

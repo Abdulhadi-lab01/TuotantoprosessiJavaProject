@@ -334,6 +334,7 @@ public class ProcessEngine extends Engine {
         }
     }
 
+
     @Override
     public void results() {
         output.showEndTime(SimulationClock.getInstance().getTime());
@@ -474,5 +475,15 @@ public class ProcessEngine extends Engine {
         instance = null;
     }
 
+    public boolean isAccepted(Part p) {
+        return acceptedParts.contains(p);
+    }
 
+    public boolean isScrapped(Part p) {
+        return scrappedParts.contains(p);
+    }
+
+    public boolean isRecycled(Part p) {
+        return recycledParts.contains(p);
+    }
 }

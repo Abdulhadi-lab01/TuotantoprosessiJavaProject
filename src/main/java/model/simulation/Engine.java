@@ -2,6 +2,7 @@ package model.simulation;
 
 import controller.IControllerMtoV;
 import controller.IControllerMtoV;
+import model.entity.Part;
 
 import java.util.HashMap;
 import java.util.List;
@@ -148,4 +149,5 @@ public abstract class Engine extends Thread {
     public abstract void addListener(SimulationListener simulationListener);
 
     public abstract void startSimulation();
+
 }
