@@ -102,6 +102,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         lastQueueByPartId.clear();
 
         setMachineLabels();
+        progressBar.setProgress(0.0);
 
         ProcessEngine.reset();
         engine = ProcessEngine.getInstance(this, this);
@@ -233,6 +234,13 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
                 else if (pe.isRecycled(part)) {
                     animationView.movePart(part, "Quality", "Queue6");
                 }
+
+                // --- обновляем прогресс ---
+                int done = pe.getAcceptedParts().size()
+                        + pe.getScrappedParts().size();
+
+                double progress = (double) done / pe.getAllParts();
+                progressBar.setProgress(progress);
             }
         }
     }
