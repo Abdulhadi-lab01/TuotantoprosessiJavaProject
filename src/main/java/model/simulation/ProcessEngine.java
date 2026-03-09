@@ -32,6 +32,8 @@ public class ProcessEngine extends Engine {
     private final int HEAT_BATCH_SIZE = 5;
     private final double HEAT_MAX_WAIT = 60.0;
 
+    private Part partTemplate;
+
     private List<Part> acceptedParts = new ArrayList<>();
     private List<Part> scrappedParts = new ArrayList<>();
     private List<Part> recycledParts = new ArrayList<>();
@@ -41,7 +43,7 @@ public class ProcessEngine extends Engine {
     private final List<SimulationListener> listeners = new ArrayList<>();
 
     private LatheQueueManager latheQueue = new LatheQueueManager(listeners);
-    private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager(listeners);
+    private MillingDrillingQueueManager mdQueue = new MillingDrillingQueueManager(listeners, this);
     private HeatTreatmentQueueManager heatQueue = new HeatTreatmentQueueManager(listeners);
     private GrindingQueueManager grindingQueue = new GrindingQueueManager(listeners);
     private QualityControlQueueManager qcQueue = new QualityControlQueueManager(listeners);
@@ -91,30 +93,6 @@ public class ProcessEngine extends Engine {
             }
         }
 
-        Part template = partDao.getPart(1);
-        template.setRouteTypes(List.of(
-                "Lathe",
-                "HeatTreatment",
-                "Grinding",
-                "QualityControl"
-        ));
-
-        parts = new ArrayList<>();
-        Part.resetCounter();
-        for (int i = 0; i < TOTAL_PARTS; i++) {
-            Part p = new Part(
-                    template.getName(),
-                    template.getLength(),
-                    template.getDiameter(),
-                    template.getJournals(),
-                    template.getDiff(),
-                    template.getHoles(),
-                    template.getHardness());
-
-            p.setRouteTypes(template.getRouteTypes());
-            parts.add(p);
-        }
-
         latheProcessor = new LatheProcessor(latheQueue, mdQueue, this);
         millingProcessor = new MillingProcessor(mdQueue, heatQueue);
         drillingProcessor = new DrillingProcessor(mdQueue, heatQueue);
@@ -143,8 +121,39 @@ public class ProcessEngine extends Engine {
         return instance;
     }
 
+    private void initParts() {
+
+        Part template = this.partTemplate;
+
+        template.setRouteTypes(List.of(
+                "Lathe",
+                "HeatTreatment",
+                "Grinding",
+                "QualityControl"
+        ));
+
+        parts = new ArrayList<>();
+        Part.resetCounter();
+
+        for (int i = 0; i < TOTAL_PARTS; i++) {
+            Part p = new Part(
+                    template.getName(),
+                    template.getLength(),
+                    template.getDiameter(),
+                    template.getJournals(),
+                    template.getDiff(),
+                    template.getHoles(),
+                    template.getHardness()
+            );
+            p.setRouteTypes(template.getRouteTypes());
+            parts.add(p);
+        }
+    }
+
+
     @Override
     protected void initialization() {
+        initParts();
 
         System.out.println("=== MACHINE CONFIGURATION ===");
         for (String type : processingPointsByType.keySet()) {
@@ -185,11 +194,6 @@ public class ProcessEngine extends Engine {
             case FINISH:
                 ProcessingPoint currentPoint = e.getPoint();
                 Part finishedPart = currentPoint.finishService();
-
-                // 🟢 УВЕДОМЛЯЕМ UI
-                for (SimulationListener l : listeners) {
-                    l.onPartFinished(finishedPart, currentPoint.getMachine(), SimulationClock.getInstance().getTime());
-                }
 
                 double now = SimulationClock.getInstance().getTime();
                 double actual = now - currentPoint.getLastStartTime();
@@ -232,6 +236,11 @@ public class ProcessEngine extends Engine {
                             "Unexpected machine type in FINISH: " + type
                     );
                 }
+                // 🟢 УВЕДОМЛЯЕМ UI
+                for (SimulationListener l : listeners) {
+                    l.onPartFinished(finishedPart, currentPoint.getMachine(), SimulationClock.getInstance().getTime());
+                }
+                break;
         }
     }
 
@@ -311,9 +320,13 @@ public class ProcessEngine extends Engine {
             }
 
             // === ЗАПУСК СТАНКОВ ===
+
+            // 1. Lathe
             for (ProcessingPoint p : processingPointsByType.get("Lathe")) {
                 latheProcessor.tryStartLathe(p);
             }
+
+            // 2. Milling и Drilling сначала обрабатывают свои очереди
             for (ProcessingPoint p : processingPointsByType.get("Milling")) {
                 millingProcessor.tryStartMilling(p);
             }
@@ -321,6 +334,10 @@ public class ProcessEngine extends Engine {
                 drillingProcessor.tryStartDrilling(p);
             }
 
+            // 3. Теперь можно попытаться отправить из Queue2
+            mdQueue.tryDispatch();
+
+            // 4. Остальные этапы
             tryStartHeatTreatment();
 
             for (ProcessingPoint p : processingPointsByType.get("Grinding")) {
@@ -329,9 +346,9 @@ public class ProcessEngine extends Engine {
             for (ProcessingPoint p : processingPointsByType.get("QualityControl")) {
                 qcProcessor.tryStartQC(p, qcQueue);
             }
+
         }
     }
-
 
     @Override
     public void results() {
@@ -347,6 +364,9 @@ public class ProcessEngine extends Engine {
         new StatisticsDao().save(stats);
     }
 
+    public void setPartTemplate(Part template) {
+        this.partTemplate = template;
+    }
 
     private Part getNextPart() {
         if (parts.isEmpty()) return null;

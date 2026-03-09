@@ -55,6 +55,7 @@ public class SimulationAnimationView {
         loadBackground();
         defineLayout();
         placeLabels();
+        placeMachineLabels();
         startAnimation();
     }
 
@@ -142,12 +143,26 @@ public class SimulationAnimationView {
 
             if (key.startsWith("Queue") || key.equals("Ready") || key.equals("Scrap")) {
                 queueLabels.put(key, label);
-            } else {
-                machineLabels.put(key, label);
-                label.setText("—");
+                label.setText("0");
             }
         }
     }
+
+    private void placeMachineLabels() {
+        for (String key : List.of("Lathe", "Milling", "Drilling", "Heating", "Grinding", "Quality")) {
+
+            Point2D p = nodeCoords.get(key);
+
+            Label label = new Label("—");
+            label.setStyle("-fx-border-color: black; -fx-background-color: white; -fx-padding: 3;");
+            label.setLayoutX(p.getX() + 5);
+            label.setLayoutY(p.getY() - 10);
+
+            labelsLayer.getChildren().add(label);
+            machineLabels.put(key, label);
+        }
+    }
+
 
     // === АНИМАЦИЯ ===
     private void startAnimation() {
@@ -198,15 +213,14 @@ public class SimulationAnimationView {
         movingParts.add(new MovingPart(start.getX(), start.getY(), end.getX(), end.getY(), part));
     }
 
-    public void setMachineProcessing(String machineName, Part p) {
-        String key = machineName;
-        if ("QualityControl".equals(machineName)) {
-            key = "Quality";
-        }
-        Label l = machineLabels.get(key);
-        if (l != null) l.setText(p == null ? "—" : "P" + p.getId());
-    }
+    public void setMachineProcessing(String machineName, Part p) {}
 
+    public void setMachineLabel(String machineName, String text) {
+        Label label = machineLabels.get(machineName);
+        if (label != null) {
+            label.setText(text);
+        }
+    }
 
     public void setQueueCount(String queueName, int count) {
         Label l = queueLabels.get(queueName);
@@ -253,11 +267,6 @@ public class SimulationAnimationView {
         for (Label l : queueLabels.values()) {
             l.setText("0");
         }
-        // станки
-        for (Label l : machineLabels.values()) {
-            l.setText("—");
-        }
         movingParts.clear();
     }
-
 }

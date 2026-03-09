@@ -22,11 +22,8 @@ public class LatheProcessor implements MachineHandler {
 
     @Override
     public void handleFinish(ProcessingPoint point, Part part) {
-        boolean millingFree = engine.isAnyMillingFree();
-        mdQueue.enqueueAfterLathe(part, millingFree);
+        mdQueue.enqueueAfterLathe(part);
     }
-
-
 
     public void tryStartLathe(ProcessingPoint point) {
         if (!point.isReserved() && !latheQueue.isEmpty()) {

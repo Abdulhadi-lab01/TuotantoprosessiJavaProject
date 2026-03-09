@@ -124,6 +124,11 @@ public class Part {
         counter = 0;
     }
 
+    @Override
+    public String toString() {
+        return name;
+    }
+
     public void reportResults() {
         System.out.println("Part " + name + " finished at time " + finishTime);
     }

@@ -21,12 +21,12 @@ public class DrillingProcessor implements MachineHandler {
 
         part.setDrillingDone();
 
-        if (!part.isMillingDone()) {
-            // Milling ещё не было → обязательно туда
-            mdQueue.enqueueAfterDrilling(part);
-        } else {
-            // Обе операции выполнены → Heating
+        // Если Milling уже было → Heating
+        if (part.isMillingDone()) {
             heatQueue.enqueue(part);
+        } else {
+            // Milling ещё не было → отправляем в очередь Milling
+            mdQueue.enqueueForMilling(part);
         }
     }
 

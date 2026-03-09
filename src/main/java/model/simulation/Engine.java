@@ -150,4 +150,5 @@ public abstract class Engine extends Thread {
 
     public abstract void startSimulation();
 
+    public abstract void setPartTemplate(Part selectedTemplate);
 }

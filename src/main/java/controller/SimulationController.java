@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.Pane;
+import model.dao.PartDao;
 import model.entity.Machine;
 import model.entity.Part;
 import model.simulation.Engine;
@@ -12,11 +13,12 @@ import model.simulation.SimulationListener;
 import view.SimulationAnimationView;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class SimulationController implements IControllerVtoM, IControllerMtoV, SimulationListener {
 
-    @FXML private ComboBox<String> detailTypeCombo;
+    @FXML private ComboBox<Part> detailTypeCombo;
     @FXML private TextField quantityField;
 
     @FXML private Spinner<Integer> latheSpinner;
@@ -41,9 +43,13 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     // карта: id детали → последняя очередь, куда она заходила
     private final Map<Integer, String> lastQueueByPartId = new HashMap<>();
 
+    PartDao partDao = new PartDao();
+    List<Part> availableParts = partDao.getAllParts();
+
     @FXML
     public void initialize() {
-        detailTypeCombo.getItems().addAll("Shaft-A", "Shaft-B", "Shaft-C");
+        availableParts = partDao.getAllParts();
+        detailTypeCombo.getItems().addAll(availableParts);
         detailTypeCombo.getSelectionModel().selectFirst();
         quantityField.setText("10");
 
@@ -63,12 +69,28 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         animationView.bindToPane(animationPane);
     }
 
+    private String getUiMachineName(String name) {
+        if (name.contains("Lathe")) return "Lathe";
+        if (name.contains("Milling")) return "Milling";
+        if (name.contains("Drilling")) return "Drilling";
+        if (name.contains("Hardening") || name.contains("Heat")) return "Heating";
+        if (name.contains("Grinding")) return "Grinding";
+        if (name.contains("Quality")) return "Quality";
+        return name;
+    }
+
+
     // === ЗАПУСК СИМУЛЯЦИИ ===
     public void startSimulation() {
 
         if (engine != null && engine.isPaused()) {
             paused = false;
             engine.resumeSimulation();
+            return;
+        }
+
+        Part selectedTemplate = detailTypeCombo.getValue();
+        if (selectedTemplate == null) {
             return;
         }
 
@@ -79,9 +101,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         animationView.resetAll();
         lastQueueByPartId.clear();
 
+        setMachineLabels();
+
         ProcessEngine.reset();
         engine = ProcessEngine.getInstance(this, this);
         engine.setDelay(300);
+        engine.setPartTemplate(selectedTemplate);
 
         engine.addListener(new SimulationListener() {
 
@@ -109,7 +134,8 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
 
         if (machine == null) return;
 
-        String machineName = machine.getType();
+        String machineName = getUiMachineName(machine.getName());
+
         animationView.setMachineProcessing(machineName, part);
 
         String fromQueue = lastQueueByPartId.get(part.getId());
@@ -122,16 +148,25 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
 
             if ("Milling".equals(machineName)) {
                 animationView.movePart(part, "Queue2", "Milling");
+                lastQueueByPartId.put(part.getId(), machineName);
             } else if ("Drilling".equals(machineName)) {
                 animationView.movePart(part, "Queue2", "Drilling");
+                lastQueueByPartId.put(part.getId(), machineName);
             }
 
+            return;
+        }
+
+        if ("Queue5".equals(fromQueue) && "Heating".equals(machineName)) {
+            animationView.movePart(part, "Queue5", "Heating");
+            lastQueueByPartId.put(part.getId(), machineName);
             return;
         }
 
         // обычное движение
         if (fromQueue != null) {
             animationView.movePart(part, fromQueue, machineName);
+            lastQueueByPartId.put(part.getId(), machineName);
         }
     }
 
@@ -145,15 +180,44 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
 
             case "Lathe" -> {
                 animationView.movePart(part, "Lathe", "Queue2");
+                lastQueueByPartId.put(part.getId(), "Queue2");
             }
 
-            case "Milling" -> animationView.movePart(part, "Milling", "Queue3");
+            case "Milling" -> {
+                // Milling закончено — решаем, куда дальше
+                if (part.isDrillingDone()) {
+                    // Обе операции выполнены → Heating
+                    animationView.movePart(part, "Milling", "Queue5");
+                    lastQueueByPartId.put(part.getId(), "Queue5");
+                } else {
+                    // Drilling ещё не было → отправляем в очередь сверловки
+                    animationView.movePart(part, "Milling", "Queue4");
+                    lastQueueByPartId.put(part.getId(), "Queue4");
+                }
+            }
 
-            case "Drilling" -> animationView.movePart(part, "Drilling", "Queue4");
+            case "Drilling" -> {
+                // Drilling закончено — решаем, куда дальше
+                if (part.isMillingDone()) {
+                    // Обе операции выполнены → Heating
+                    animationView.movePart(part, "Drilling", "Queue5");
+                    lastQueueByPartId.put(part.getId(), "Queue5");
+                } else {
+                    // Milling ещё не было → отправляем в очередь фрезеровки
+                    animationView.movePart(part, "Drilling", "Queue3");
+                    lastQueueByPartId.put(part.getId(), "Queue3");
+                }
+            }
 
-            case "HeatTreatment" -> animationView.movePart(part, "Heating", "Queue6");
+            case "HeatTreatment" -> {
+                animationView.movePart(part, "Heating", "Queue6");
+                lastQueueByPartId.put(part.getId(), "Queue6");
+            }
 
-            case "Grinding" -> animationView.movePart(part, "Grinding", "Queue7");
+            case "Grinding" -> {
+                animationView.movePart(part, "Grinding", "Queue7");
+                lastQueueByPartId.put(part.getId(), "Queue7");
+            }
 
             case "QualityControl" -> {
                 ProcessEngine pe = (ProcessEngine) engine;
@@ -293,6 +357,16 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         paused = false;
     }
 
+    private void setMachineLabels() {
+        animationView.setMachineLabel("Lathe", "x" + latheSpinner.getValue());
+        animationView.setMachineLabel("Milling", "x" + millingSpinner.getValue());
+        animationView.setMachineLabel("Drilling", "x" + drillingSpinner.getValue());
+        animationView.setMachineLabel("Grinding", "x" + grindingSpinner.getValue());
+        animationView.setMachineLabel("Heating", "x1");
+        animationView.setMachineLabel("Quality", "x1");
+    }
+
+
     // === ИНТЕРФЕЙСЫ ===
     @Override public int getPartAmount() { return Integer.parseInt(quantityField.getText()); }
     @Override public int getLatheCount() { return latheSpinner.getValue(); }
@@ -324,14 +398,15 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     public void visualiseCustomer() {}
 
     @Override
-    public void onPartArrived(Part part, Machine machine, double time) {
+    public void onPartFinished(Part part, Machine machine, double time) {
 
     }
 
     @Override
-    public void onPartFinished(Part part, Machine machine, double time) {
-
+    public void onPartArrived(Part part, Machine machine, double time) {
+        Platform.runLater(() -> handleArrival(part, machine));
     }
+
 
     @Override
     public void onLogEvent(String message, double time) {
