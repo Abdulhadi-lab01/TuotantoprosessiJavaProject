@@ -10,9 +10,18 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.stream.Collectors;
 
+/**
+ * Handles database initialization by executing schema and data SQL scripts.
+ * Loads database connection properties and ensures the database is properly set up.
+ */
 public class DatabaseInitializer {
 
-    // Load database connection properties from application.properties
+    /**
+     * Loads database connection properties from application.properties file.
+     *
+     * @return Properties object containing database configuration
+     * @throws RuntimeException if application.properties is not found or cannot be loaded
+     */
     static Properties loadProperties() {
         try (InputStream is = DatabaseInitializer.class.getResourceAsStream("/application.properties")) {
             if (is == null) {
@@ -26,6 +35,13 @@ public class DatabaseInitializer {
         }
     }
 
+    /**
+     * Checks if a specific database table is empty.
+     *
+     * @param conn the database connection
+     * @param tableName the name of the table to check
+     * @return true if the table is empty, false otherwise
+     */
     private static boolean isTableEmpty(Connection conn, String tableName) {
         try (Statement stmt = conn.createStatement()) {
             var rs = stmt.executeQuery("SELECT COUNT(*) FROM " + tableName);
@@ -39,7 +55,12 @@ public class DatabaseInitializer {
     }
 
 
-    // Initialize the database by executing the SQL commands in schema.sql
+    /**
+     * Initializes the database by executing the SQL commands in schema.sql.
+     * If tables are empty, also loads initial data from data.sql.
+     *
+     * @throws RuntimeException if database initialization fails
+     */
     public static void initialize() {
         Properties props = loadProperties();
 

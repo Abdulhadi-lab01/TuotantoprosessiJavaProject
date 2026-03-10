@@ -1,6 +1,5 @@
 package model.statistics;
 
-import controller.SimulationController;
 import model.entity.Part;
 import model.simulation.ProcessEngine;
 import model.simulation.ProcessingPoint;
@@ -10,31 +9,52 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * SimulationStats collects and stores overall performance metrics of the model.simulation,
- * including total parts produced, scrap count, average cycle time,
- * queue lengths, and overall system utilization for reporting and analysis.
+ * Collects and stores overall performance metrics of the simulation.
+ * Provides comprehensive statistics including:
+ * - Total parts produced and scrap count
+ * - Average cycle time across all parts
+ * - System efficiency (ideal vs actual processing time)
+ * - Individual machine utilization and efficiency
+ * Used for reporting, analysis, and database storage.
  */
-
-// TODO: fix SimulationStats.java with correct functionality
 public class SimulationStats {
 
     private final ProcessEngine engine;
 
+    /**
+     * Constructs a new SimulationStats collector.
+     *
+     * @param engine the process engine containing simulation data
+     */
     public SimulationStats(ProcessEngine engine) {
         this.engine = engine;
     }
 
-    // Total number of parts produced based on the model.simulation data
+    /**
+     * Gets the total number of parts in the simulation.
+     *
+     * @return the total parts count
+     */
     public int getPartsCount() {
         return engine.getAllParts();
     }
 
-    // Number of scrapped parts
+    /**
+     * Gets the number of scrapped/rejected parts.
+     *
+     * @return the scrap count
+     */
     public int getScrapCount() {
         return engine.getScrapSize();
     }
 
-    // Calculate the average total time based on the model.simulation data
+    /**
+     * Calculates the average total time (cycle time) for all parts.
+     * Includes both accepted and scrapped parts.
+     * Total time is measured from part arrival to completion/rejection.
+     *
+     * @return the average total time, or 0.0 if no parts were processed
+     */
     public double getAvgTotalTime() {
         List<Part> allParts = new ArrayList<>();
         allParts.addAll(engine.getAcceptedParts());
@@ -52,7 +72,14 @@ public class SimulationStats {
         return sum / allParts.size();
     }
 
-    // Calculate efficiency based on the model.simulation data
+    /**
+     * Calculates the overall system efficiency.
+     * Efficiency is the ratio of ideal processing time to actual processing time.
+     * A value of 1.0 (100%) means the system performed at ideal speed.
+     * Lower values indicate time lost to queuing, setup, or other delays.
+     *
+     * @return the efficiency ratio (0.0 to 1.0+), or 0 if no parts were processed
+     */
     public double getEfficiency() {
         List<Part> all = new ArrayList<>();
         all.addAll(engine.getAcceptedParts());
@@ -72,7 +99,15 @@ public class SimulationStats {
     }
 
 
-    // In a real implementation, this would return a JSON string representing the station statistics based on the model.simulation data
+    /**
+     * Generates a JSON string representing detailed statistics for each processing station.
+     * For each machine, includes:
+     * - utilization: proportion of total simulation time the machine was busy
+     * - efficiency: ratio of ideal to actual processing time for this machine
+     * - processedParts: number of parts processed by this machine
+     *
+     * @return JSON string with station statistics
+     */
     public String getStationStatsJson() {
         List<ProcessingPoint> points = engine.getAllProcessingPoints();
 
@@ -106,6 +141,11 @@ public class SimulationStats {
         return sb.toString();
     }
 
+    /**
+     * Gets the process engine associated with these statistics.
+     *
+     * @return the process engine
+     */
     public ProcessEngine getEngine() {
         return engine;
     }

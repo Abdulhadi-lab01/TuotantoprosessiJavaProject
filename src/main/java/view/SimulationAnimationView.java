@@ -13,10 +13,20 @@ import model.entity.Part;
 
 import java.util.*;
 
+/**
+ * JavaFX view component for animating the manufacturing simulation.
+ * Provides visual representation of:
+ * - Manufacturing process flow diagram with background image
+ * - Moving parts animated between stations
+ * - Queue counts at each station
+ * - Machine processing status labels
+ * - Real-time updates synchronized with simulation events
+ * Uses canvas-based rendering with automatic scaling to fit the parent pane.
+ */
 public class SimulationAnimationView {
 
-    private final Group root = new Group();      // всё, что масштабируется
-    private final Pane labelsLayer = new Pane(); // слой для лейблов поверх Canvas
+    private final Group root = new Group();      // everything that scales
+    private final Pane labelsLayer = new Pane(); // layer for labels on top of Canvas
 
     private Canvas backgroundCanvas;
     private Canvas dynamicCanvas;
@@ -32,15 +42,30 @@ public class SimulationAnimationView {
 
     private AnimationTimer timer;
 
-    // Реальный размер твоей картинки
+    /** Actual width of the background image */
     private static final double BASE_WIDTH = 761;
+
+    /** Actual height of the background image */
     private static final double BASE_HEIGHT = 641;
 
+    /**
+     * Inner class representing a part moving between stations in the animation.
+     * Tracks current position and target position for smooth animation.
+     */
     private static class MovingPart {
-        double x, y;
-        double tx, ty;
+        double x, y;      // current position
+        double tx, ty;    // target position
         Part part;
 
+        /**
+         * Constructs a new MovingPart.
+         *
+         * @param x starting x coordinate
+         * @param y starting y coordinate
+         * @param tx target x coordinate
+         * @param ty target y coordinate
+         * @param p the part being moved
+         */
         MovingPart(double x, double y, double tx, double ty, Part p) {
             this.x = x;
             this.y = y;
@@ -50,6 +75,11 @@ public class SimulationAnimationView {
         }
     }
 
+    /**
+     * Constructs a new SimulationAnimationView.
+     * Initializes all components, loads the background, sets up layout,
+     * places labels, and starts the animation timer.
+     */
     public SimulationAnimationView() {
         initRoot();
         loadBackground();
@@ -59,7 +89,10 @@ public class SimulationAnimationView {
         startAnimation();
     }
 
-    // === ROOT ===
+    /**
+     * Initializes the root group with canvas layers.
+     * Creates background and dynamic canvases and adds them to the root group.
+     */
     private void initRoot() {
 
         backgroundCanvas = new Canvas(BASE_WIDTH, BASE_HEIGHT);
@@ -71,15 +104,31 @@ public class SimulationAnimationView {
         root.getChildren().addAll(backgroundCanvas, dynamicCanvas, labelsLayer);
     }
 
+    /**
+     * Gets the root group containing all visual elements.
+     *
+     * @return the root Group (no additional Pane on top)
+     */
     public Group getRoot() {
-        return root; // ← больше НИКАКИХ Pane поверх root
+        return root; // no additional Pane on top of root
     }
 
+    /**
+     * Binds the animation view to a pane for automatic scaling.
+     * Updates scale whenever the pane size changes to maintain aspect ratio.
+     *
+     * @param pane the parent pane to bind to
+     */
     public void bindToPane(Pane pane) {
         pane.widthProperty().addListener((obs, oldVal, newVal) -> updateScale(pane));
         pane.heightProperty().addListener((obs, oldVal, newVal) -> updateScale(pane));
     }
 
+    /**
+     * Updates the scale of the root group to fit the pane while maintaining aspect ratio.
+     *
+     * @param pane the parent pane
+     */
     private void updateScale(Pane pane) {
 
         double scale = Math.min(
@@ -94,16 +143,21 @@ public class SimulationAnimationView {
         root.setLayoutY(0);
     }
 
-    // === ФОН ===
+    /**
+     * Loads and draws the background process image.
+     */
     private void loadBackground() {
         Image img = new Image("img/process.png");
         bg.drawImage(img, 0, 0, BASE_WIDTH, BASE_HEIGHT);
     }
 
-    // === КООРДИНАТЫ ===
+    /**
+     * Defines the layout by setting coordinates for all nodes (queues, machines, and final destinations).
+     * Maps logical node names to their visual positions on the process diagram.
+     */
     private void defineLayout() {
 
-        // Очереди
+        // Queues
         nodeCoords.put("Queue1", new Point2D(65, 120));
         nodeCoords.put("Queue2", new Point2D(305, 120));
         nodeCoords.put("Queue3", new Point2D(385, 120));
@@ -112,7 +166,7 @@ public class SimulationAnimationView {
         nodeCoords.put("Queue6", new Point2D(705, 120));
         nodeCoords.put("Queue7", new Point2D(705, 340));
 
-// Станки
+        // Machines
         nodeCoords.put("Lathe",    new Point2D(147, 149));
         nodeCoords.put("Milling",  new Point2D(444, 10));
         nodeCoords.put("Drilling", new Point2D(444, 237));
@@ -120,13 +174,16 @@ public class SimulationAnimationView {
         nodeCoords.put("Grinding", new Point2D(704, 227));
         nodeCoords.put("Quality",  new Point2D(704, 447));
 
-// Финальные
+        // Final destinations
         nodeCoords.put("Ready", new Point2D(570, 447));
         nodeCoords.put("Scrap", new Point2D(694, 565));
 
     }
 
-    // === LABELS ===
+    /**
+     * Places labels at all node positions.
+     * Creates and positions labels for queues and final destinations (Ready, Scrap).
+     */
     private void placeLabels() {
 
         for (String key : nodeCoords.keySet()) {
@@ -148,6 +205,10 @@ public class SimulationAnimationView {
         }
     }
 
+    /**
+     * Places status labels at each machine position.
+     * Creates labels to display machine processing status.
+     */
     private void placeMachineLabels() {
         for (String key : List.of("Lathe", "Milling", "Drilling", "Heating", "Grinding", "Quality")) {
 
@@ -164,7 +225,10 @@ public class SimulationAnimationView {
     }
 
 
-    // === АНИМАЦИЯ ===
+    /**
+     * Starts the animation timer for continuous rendering.
+     * The timer updates and redraws the animation on each frame.
+     */
     private void startAnimation() {
         timer = new AnimationTimer() {
             @Override
@@ -176,6 +240,10 @@ public class SimulationAnimationView {
         timer.start();
     }
 
+    /**
+     * Updates the positions of all moving parts.
+     * Moves parts toward their targets and removes them when they arrive.
+     */
     private void update() {
         Iterator<MovingPart> it = movingParts.iterator();
         while (it.hasNext()) {
@@ -195,6 +263,10 @@ public class SimulationAnimationView {
         }
     }
 
+    /**
+     * Draws all moving parts on the dynamic canvas.
+     * Clears the canvas and redraws all parts as orange rectangles.
+     */
     private void draw() {
         dg.clearRect(0, 0, dynamicCanvas.getWidth(), dynamicCanvas.getHeight());
 
@@ -204,8 +276,15 @@ public class SimulationAnimationView {
         }
     }
 
-    // === ПУБЛИЧНЫЕ МЕТОДЫ ===
+    // === PUBLIC METHODS ===
 
+    /**
+     * Animates a part moving from one node to another.
+     *
+     * @param part the part to move
+     * @param fromNode the starting node name
+     * @param toNode the destination node name
+     */
     public void movePart(Part part, String fromNode, String toNode) {
         Point2D start = nodeCoords.get(fromNode);
         Point2D end = nodeCoords.get(toNode);
@@ -213,8 +292,20 @@ public class SimulationAnimationView {
         movingParts.add(new MovingPart(start.getX(), start.getY(), end.getX(), end.getY(), part));
     }
 
+    /**
+     * Sets the machine processing status (currently not implemented).
+     *
+     * @param machineName the machine name
+     * @param p the part being processed
+     */
     public void setMachineProcessing(String machineName, Part p) {}
 
+    /**
+     * Updates the text label for a machine.
+     *
+     * @param machineName the machine name
+     * @param text the text to display
+     */
     public void setMachineLabel(String machineName, String text) {
         Label label = machineLabels.get(machineName);
         if (label != null) {
@@ -222,21 +313,38 @@ public class SimulationAnimationView {
         }
     }
 
+    /**
+     * Sets the queue count label for a specific queue.
+     *
+     * @param queueName the queue name
+     * @param count the number of parts in the queue
+     */
     public void setQueueCount(String queueName, int count) {
         Label l = queueLabels.get(queueName);
         if (l != null) l.setText(String.valueOf(count));
     }
 
+    /**
+     * Increments the Ready counter.
+     */
     public void incrementReady() {
         Label l = queueLabels.get("Ready");
         l.setText(String.valueOf(Integer.parseInt(l.getText()) + 1));
     }
 
+    /**
+     * Increments the Scrap counter.
+     */
     public void incrementScrap() {
         Label l = queueLabels.get("Scrap");
         l.setText(String.valueOf(Integer.parseInt(l.getText()) + 1));
     }
 
+    /**
+     * Increments the count for a specific queue.
+     *
+     * @param queueName the queue name
+     */
     public void incrementQueue(String queueName) {
         Label lbl = queueLabels.get(queueName);
         if (lbl == null) return;
@@ -245,15 +353,27 @@ public class SimulationAnimationView {
         lbl.setText(String.valueOf(current + 1));
     }
 
+    /**
+     * Decrements the count for a specific queue.
+     * Prevents negative values.
+     *
+     * @param queueName the queue name
+     */
     public void decrementQueue(String queueName) {
         Label lbl = queueLabels.get(queueName);
         if (lbl == null) return;
 
         int current = parseIntSafe(lbl.getText());
-        int next = Math.max(0, current - 1); // защита от отрицательных значений
+        int next = Math.max(0, current - 1); // protection against negative values
         lbl.setText(String.valueOf(next));
     }
 
+    /**
+     * Safely parses an integer from text, returning 0 if parsing fails.
+     *
+     * @param text the text to parse
+     * @return the parsed integer, or 0 if parsing fails
+     */
     private int parseIntSafe(String text) {
         try {
             return Integer.parseInt(text.trim());
@@ -262,8 +382,12 @@ public class SimulationAnimationView {
         }
     }
 
+    /**
+     * Resets all counters and clears all moving parts.
+     * Sets all queue labels and final destination labels to "0".
+     */
     public void resetAll() {
-        // очереди и финальные
+        // queues and final destinations
         for (Label l : queueLabels.values()) {
             l.setText("0");
         }

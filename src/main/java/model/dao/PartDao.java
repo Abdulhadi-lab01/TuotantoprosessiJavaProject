@@ -5,8 +5,17 @@ import java.sql.*;
 import model.datasource.DatabaseConnection;
 import java.util.*;
 
+/**
+ * Data Access Object (DAO) for managing Part entities.
+ * Provides database operations for retrieving part information from the details table.
+ */
 public class PartDao {
 
+    /**
+     * Retrieves all parts from the database.
+     *
+     * @return a list of all Part objects from the details table
+     */
     public List<Part> getAllParts() {
         Connection conn = DatabaseConnection.getConnection();
         String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, diff_coef, num_holes, hardness_hrc FROM details";
@@ -36,6 +45,12 @@ public class PartDao {
     }
 
 
+    /**
+     * Retrieves a specific part by its ID from the database.
+     *
+     * @param id the unique identifier of the part to retrieve
+     * @return the Part object if found, null if not found or if multiple entries exist
+     */
     public Part getPart(int id) {
         Connection conn = DatabaseConnection.getConnection();
         String sql = "SELECT name, length_mm, diameter_main_mm, num_journals, diff_coef, num_holes, hardness_hrc FROM details WHERE id=?";
