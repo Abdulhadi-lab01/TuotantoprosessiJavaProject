@@ -16,7 +16,7 @@ public class AcceptingRate {
      */
     int[] distribution = {
             97, // 97% acceptance rate to get (Accepting) as part state result
-            99, // 2% (ToTrash) as part state result
+            98, // 2% (ToTrash) as part state result
             100 // 1% (Recycle) as part state result
 
     };
