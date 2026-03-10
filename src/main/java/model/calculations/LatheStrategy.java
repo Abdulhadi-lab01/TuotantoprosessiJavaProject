@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements turning-time calculations for lathe operations.
+ */
 public class LatheStrategy implements ProcessingStrategy {
 
     /*
@@ -14,6 +17,13 @@ public class LatheStrategy implements ProcessingStrategy {
      * as they are not machined on a lathe.
      */
 
+    /**
+     * Calculates the turning time range for the given part on a lathe machine.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 

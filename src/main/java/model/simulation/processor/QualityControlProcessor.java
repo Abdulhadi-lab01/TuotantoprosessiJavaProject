@@ -10,6 +10,11 @@ import model.util.random.PartState;
 
 import java.util.List;
 
+/**
+ * Processor for handling quality control operations on parts.
+ * Determines part acceptance, rejection, or recycling based on quality checks.
+ * Manages lists of accepted, scrapped, and recycled parts.
+ */
 public class QualityControlProcessor implements MachineHandler {
 
     private final AcceptingRate acceptingRate;
@@ -18,6 +23,15 @@ public class QualityControlProcessor implements MachineHandler {
     private final List<Part> recycled;
     private final GrindingQueueManager grindingQueue;
 
+    /**
+     * Constructs a new QualityControlProcessor.
+     *
+     * @param acceptingRate the acceptance rate calculator for determining part quality
+     * @param accepted list to store accepted parts
+     * @param scrapped list to store scrapped/rejected parts
+     * @param recycled list to store recycled parts
+     * @param grindingQueue the grinding queue manager for recycled parts
+     */
     public QualityControlProcessor(
             AcceptingRate acceptingRate,
             List<Part> accepted,
@@ -32,6 +46,14 @@ public class QualityControlProcessor implements MachineHandler {
         this.grindingQueue = grindingQueue;
     }
 
+    /**
+     * Handles the completion of quality control operation.
+     * Determines if the part is accepted, scrapped, or recycled.
+     * Parts that were already recycled cannot be recycled again and are automatically accepted.
+     *
+     * @param point the processing point where quality control finished
+     * @param part the part that finished quality control
+     */
     @Override
     public void handleFinish(ProcessingPoint point, Part part) {
 
@@ -67,6 +89,12 @@ public class QualityControlProcessor implements MachineHandler {
         }
     }
 
+    /**
+     * Attempts to start quality control operation if a processing point is available and parts are waiting.
+     *
+     * @param point the quality control processing point
+     * @param qcQueue the quality control queue manager
+     */
     public void tryStartQC(ProcessingPoint point, QualityControlQueueManager qcQueue) {
         if (!point.isReserved() && !qcQueue.isEmpty()) {
             Part next = qcQueue.dequeue();

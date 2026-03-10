@@ -25,8 +25,21 @@ import model.util.random.TimeRandomizing;
  * and relative operation complexity.
  */
 
+/**
+ * Provides machining-time calculations for part and machine combinations.
+ *
+ * <p>This service delegates the core range calculation to a machine-specific
+ * strategy, then derives randomized or idealized values from that range.
+ */
 public class CalculationService {
     // This method calculates the processing time range for a given part and machine
+    /**
+     * Calculates the processing time range for the given part on the given machine.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     public TimeRange calculate(Part part, Machine machine) {
         ProcessingStrategy strategy = getStrategy(machine.getType());
         return strategy.calculate(part, machine);
@@ -45,6 +58,13 @@ public class CalculationService {
         };
     }
 
+    /**
+     * Calculates a randomized processing time value within the strategy-defined range.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return a randomized processing time sampled from the configured range
+     */
     public double calculateProcessingTime(Part part, Machine machine) {
         TimeRange range = calculate(part, machine);
 
@@ -55,6 +75,13 @@ public class CalculationService {
         return random.getBinominal();
     }
 
+    /**
+     * Calculates the ideal (midpoint) processing time for the given part and machine.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the midpoint of the minimum and maximum processing times
+     */
     public double calculateIdealProcessingTime(Part part, Machine machine) {
         TimeRange range = calculate(part, machine);
         return (range.getMinTime() + range.getMaxTime()) / 2.0;

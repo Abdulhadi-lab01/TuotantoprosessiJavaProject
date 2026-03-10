@@ -5,8 +5,17 @@ import java.sql.*;
 import model.datasource.DatabaseConnection;
 import java.util.*;
 
+/**
+ * Data Access Object (DAO) for managing Machine entities.
+ * Provides database operations for retrieving machine information from the equipment table.
+ */
 public class MachineDao {
 
+    /**
+     * Retrieves all machines from the database.
+     *
+     * @return a list of all Machine objects from the equipment table
+     */
     public List<Machine> getAllMachines() {
         Connection conn = DatabaseConnection.getConnection();
         String sql = "SELECT name, type, cutting_speed, feed, depth_of_cut, power_of_cut, efficiency FROM equipment";
@@ -36,6 +45,12 @@ public class MachineDao {
     }
 
 
+    /**
+     * Retrieves a specific machine by its ID from the database.
+     *
+     * @param id the unique identifier of the machine to retrieve
+     * @return the Machine object if found, null if not found or if multiple entries exist
+     */
     public Machine getMachine(int id) {
         Connection conn = DatabaseConnection.getConnection();
         String sql = "SELECT name, type, cutting_speed, feed, depth_of_cut, power_of_cut, efficiency FROM equipment WHERE id=?";

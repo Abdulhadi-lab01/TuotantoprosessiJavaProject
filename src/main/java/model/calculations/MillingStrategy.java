@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements milling-time calculations using a difficulty coefficient.
+ */
 public class MillingStrategy implements ProcessingStrategy {
 
     /*
@@ -15,6 +18,13 @@ public class MillingStrategy implements ProcessingStrategy {
      *   in the model.simulation while keeping relative complexity realistic.
      */
 
+    /**
+     * Calculates the milling time range for the given part on a milling machine.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 
@@ -23,8 +33,8 @@ public class MillingStrategy implements ProcessingStrategy {
         double f = machine.getFeed();     // mm/rev
         double eff = machine.getEfficiency();
 
-        // Difficulty coefficient (stored in coef_сложности)
-        double difficulty = part.getDiff(); // временно используем как коэффициент
+        // Difficulty coefficient (stored in complexity coefficient field)
+        double difficulty = part.getDiff(); // temporarily used as the complexity coefficient
 
         // Base feed rate
         double feedPerMinute = f * n;
@@ -33,7 +43,7 @@ public class MillingStrategy implements ProcessingStrategy {
         double tNominal = L / feedPerMinute;
 
         // Modern equipment speedup factor
-        double speedup = 0.5; // ускорение обработки в 2 раза
+        double speedup = 0.5; // processing is accelerated by a factor of 2
 
         // Apply difficulty and speedup
         double tComplex = tNominal * difficulty * speedup;

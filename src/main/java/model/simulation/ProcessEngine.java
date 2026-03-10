@@ -16,13 +16,22 @@ import model.util.random.AcceptingRate;
 
 import java.util.*;
 
+/**
+ * Main simulation engine for the manufacturing process.
+ * Implements discrete-event simulation of a production system with:
+ * - Multiple processing stages (Lathe, Milling, Drilling, Heat Treatment, Grinding, Quality Control)
+ * - Batch processing for heat treatment
+ * - Quality control with acceptance/rejection/recycling logic
+ * - Statistics collection and reporting
+ * Implements the Singleton pattern.
+ */
 public class ProcessEngine extends Engine {
 
     private static ProcessEngine instance;
 
-    // Две части контроллера
-    private final IControllerVtoM input;   // параметры от UI
-    private final IControllerMtoV output;  // вывод результатов
+    // Two parts of the controller
+    private final IControllerVtoM input;   // parameters from UI
+    private final IControllerMtoV output;  // output results
 
     private int TOTAL_PARTS;
 
@@ -55,10 +64,16 @@ public class ProcessEngine extends Engine {
     private GrindingProcessor grindingProcessor;
     private QualityControlProcessor qcProcessor;
 
-    // ✔ Правильный конструктор
+    /**
+     * Private constructor to enforce singleton pattern.
+     * Initializes all processors, queues, and processing points based on machine configuration.
+     *
+     * @param input controller for receiving UI parameters
+     * @param output controller for sending results to UI
+     */
     private ProcessEngine(IControllerVtoM input, IControllerMtoV output) {
-        super(output);        // Engine получает выводную часть
-        this.input = input;   // ProcessEngine получает вводную часть
+        super(output);        // Engine receives output part
+        this.input = input;   // ProcessEngine receives input part
         this.output = output;
 
         this.TOTAL_PARTS = input.getPartAmount();
@@ -113,7 +128,14 @@ public class ProcessEngine extends Engine {
         grindingProcessor = new GrindingProcessor(grindingQueue, qcQueue);
     }
 
-    // ✔ Исправленный getInstance
+    /**
+     * Gets the singleton instance of the ProcessEngine.
+     * Creates a new instance if one doesn't exist.
+     *
+     * @param input controller for receiving UI parameters
+     * @param output controller for sending results to UI
+     * @return the ProcessEngine instance
+     */
     public static ProcessEngine getInstance(IControllerVtoM input, IControllerMtoV output) {
         if (instance == null) {
             instance = new ProcessEngine(input, output);
@@ -121,6 +143,10 @@ public class ProcessEngine extends Engine {
         return instance;
     }
 
+    /**
+     * Initializes the list of parts based on the template.
+     * Creates the specified number of parts with properties from the template.
+     */
     private void initParts() {
 
         Part template = this.partTemplate;
@@ -151,6 +177,9 @@ public class ProcessEngine extends Engine {
     }
 
 
+    /**
+     * Initializes the simulation by creating parts and scheduling the first arrival event.
+     */
     @Override
     protected void initialization() {
         initParts();
@@ -168,6 +197,12 @@ public class ProcessEngine extends Engine {
         eventList.add(new Event(EventType.ARRIVAL, 0, null));
     }
 
+    /**
+     * Processes a single simulation event.
+     * Handles ARRIVAL events (new parts entering system) and FINISH events (parts completing processing).
+     *
+     * @param e the event to process
+     */
     @Override
     protected void runEvent(Event e) {
         switch ((EventType) e.getType()) {
@@ -175,7 +210,7 @@ public class ProcessEngine extends Engine {
                 Part arrivingPart = getNextPart();
                 if (arrivingPart != null) {
 
-                    // 🔵 УВЕДОМЛЯЕМ UI
+                    // Notify UI
                     for (SimulationListener l : listeners) {
                         l.onPartArrived(arrivingPart, null, SimulationClock.getInstance().getTime());
                     }
@@ -236,7 +271,7 @@ public class ProcessEngine extends Engine {
                             "Unexpected machine type in FINISH: " + type
                     );
                 }
-                // 🟢 УВЕДОМЛЯЕМ UI
+                // Notify UI
                 for (SimulationListener l : listeners) {
                     l.onPartFinished(finishedPart, currentPoint.getMachine(), SimulationClock.getInstance().getTime());
                 }
@@ -244,6 +279,11 @@ public class ProcessEngine extends Engine {
         }
     }
 
+    /**
+     * Main simulation loop.
+     * Processes events in time order, handles pause/stop control,
+     * and attempts to start machines at each time step.
+     */
     @Override
     protected void simulate() {
 
@@ -252,24 +292,24 @@ public class ProcessEngine extends Engine {
 
         while (true) {
 
-            // === ОСТАНОВКА ===
+            // === STOP CHECK ===
             if (!isRunning()) {
                 return;
             }
 
-            // === ПАУЗА ===
+            // === PAUSE CHECK ===
             synchronized (getPauseLock()) {
                 while (isPaused()) {
                     try {
                         getPauseLock().wait();
                     } catch (InterruptedException e) {
                         System.out.println("[ENGINE] Interrupted while PAUSED → exiting");
-                        return; // поток прерван → выходим
+                        return; // thread interrupted → exit
                     }
                 }
             }
 
-            // === УСЛОВИЯ ЗАВЕРШЕНИЯ ===
+            // === TERMINATION CONDITIONS ===
             if (eventList.isEmpty() && !anyQueueNotEmpty() && !anyMachineBusy()) {
                 return;
             }
@@ -278,21 +318,21 @@ public class ProcessEngine extends Engine {
                 return;
             }
 
-            // === ВРЕМЯ СЛЕДУЮЩЕГО СОБЫТИЯ ===
+            // === NEXT EVENT TIME ===
             Double nextTime = eventList.getNextTime();
             if (nextTime == null) return;
 
             clock.setTime(nextTime);
 
-            // === ОБРАБОТКА ВСЕХ СОБЫТИЙ С ЭТИМ ВРЕМЕНЕМ ===
+            // === PROCESS ALL EVENTS AT THIS TIME ===
             while (!eventList.isEmpty() && nextTime.equals(eventList.getNextTime())) {
 
-                // Остановка
+                // Stop check
                 if (!isRunning()) {
                     return;
                 }
 
-                // Пауза
+                // Pause check
                 synchronized (getPauseLock()) {
                     while (isPaused()) {
                         try {
@@ -310,23 +350,23 @@ public class ProcessEngine extends Engine {
                 runEvent(e);
             }
 
-            // === ЗАДЕРЖКА ДЛЯ АНИМАЦИИ ===
+            // === DELAY FOR ANIMATION ===
             if (getDelay() > 0) {
                 try {
                     Thread.sleep(getDelay());
                 } catch (InterruptedException e) {
-                    return; // поток прерван → выходим
+                    return; // thread interrupted → exit
                 }
             }
 
-            // === ЗАПУСК СТАНКОВ ===
+            // === START MACHINES ===
 
             // 1. Lathe
             for (ProcessingPoint p : processingPointsByType.get("Lathe")) {
                 latheProcessor.tryStartLathe(p);
             }
 
-            // 2. Milling и Drilling сначала обрабатывают свои очереди
+            // 2. Milling and Drilling process their queues first
             for (ProcessingPoint p : processingPointsByType.get("Milling")) {
                 millingProcessor.tryStartMilling(p);
             }
@@ -334,10 +374,10 @@ public class ProcessEngine extends Engine {
                 drillingProcessor.tryStartDrilling(p);
             }
 
-            // 3. Теперь можно попытаться отправить из Queue2
+            // 3. Now try to dispatch from Queue2
             mdQueue.tryDispatch();
 
-            // 4. Остальные этапы
+            // 4. Remaining stages
             tryStartHeatTreatment();
 
             for (ProcessingPoint p : processingPointsByType.get("Grinding")) {
@@ -350,6 +390,10 @@ public class ProcessEngine extends Engine {
         }
     }
 
+    /**
+     * Displays and saves simulation results.
+     * Shows summary statistics and saves them to the database.
+     */
     @Override
     public void results() {
         output.showEndTime(SimulationClock.getInstance().getTime());
@@ -364,15 +408,31 @@ public class ProcessEngine extends Engine {
         new StatisticsDao().save(stats);
     }
 
+    /**
+     * Sets the template part for creating simulation parts.
+     *
+     * @param template the template part
+     */
     public void setPartTemplate(Part template) {
         this.partTemplate = template;
     }
 
+    /**
+     * Gets the next part from the queue.
+     *
+     * @return the next part, or null if no more parts
+     */
     private Part getNextPart() {
         if (parts.isEmpty()) return null;
         return parts.remove(0);
     }
 
+    /**
+     * Chooses a processing point of the specified type with shortest queue.
+     *
+     * @param type the machine type
+     * @return the best available processing point
+     */
     private ProcessingPoint chooseProcessingPoint(String type) {
         List<ProcessingPoint> list = processingPointsByType.get(type);
 
@@ -390,11 +450,20 @@ public class ProcessEngine extends Engine {
         return best;
     }
 
+    /**
+     * Attempts to start heat treatment processing.
+     */
     private void tryStartHeatTreatment() {
         ProcessingPoint heatPoint = chooseProcessingPoint("HeatTreatment");
         heatProcessor.tryStartHeatTreatment(heatPoint);
     }
 
+    /**
+     * Calculates the ideal flow time for a part through the entire process.
+     *
+     * @param part the part to calculate for
+     * @return the ideal total processing time
+     */
     public double getIdealFlowTime(Part part) {
         CalculationService calc = new CalculationService();
         double sum = 0.0;
@@ -417,26 +486,56 @@ public class ProcessEngine extends Engine {
         return sum;
     }
 
+    /**
+     * Gets the number of scrapped parts.
+     *
+     * @return the scrap count
+     */
     public int getScrapSize() {
         return scrappedParts.size();
     }
 
+    /**
+     * Gets the total number of parts in the simulation.
+     *
+     * @return the total parts count
+     */
     public int getAllParts() {
         return input.getPartAmount();
     }
 
+    /**
+     * Gets the list of accepted parts.
+     *
+     * @return list of accepted parts
+     */
     public List<Part> getAcceptedParts() {
         return acceptedParts;
     }
 
+    /**
+     * Gets the list of scrapped parts.
+     *
+     * @return list of scrapped parts
+     */
     public List<Part> getScrappedParts() {
         return scrappedParts;
     }
 
+    /**
+     * Gets all processing points in the simulation.
+     *
+     * @return list of all processing points
+     */
     public List<ProcessingPoint> getAllProcessingPoints() {
         return allProcessingPoints;
     }
 
+    /**
+     * Checks if any queue has parts waiting.
+     *
+     * @return true if any queue is not empty
+     */
     private boolean anyQueueNotEmpty() {
         if (!latheQueue.isEmpty()) return true;
         if (!mdQueue.isEmpty()) return true;
@@ -447,6 +546,11 @@ public class ProcessEngine extends Engine {
     }
 
 
+    /**
+     * Checks if any machine is currently processing a part.
+     *
+     * @return true if any machine is busy
+     */
     private boolean anyMachineBusy() {
         for (ProcessingPoint p : allProcessingPoints) {
             if (p.isReserved()) return true;
@@ -454,6 +558,11 @@ public class ProcessEngine extends Engine {
         return false;
     }
 
+    /**
+     * Checks if any milling machine is free.
+     *
+     * @return true if at least one milling machine is available
+     */
     public boolean isAnyMillingFree() {
         for (ProcessingPoint p : processingPointsByType.get("Milling")) {
             if (!p.isReserved()) return true;
@@ -461,6 +570,11 @@ public class ProcessEngine extends Engine {
         return false;
     }
 
+    /**
+     * Checks if any drilling machine is free.
+     *
+     * @return true if at least one drilling machine is available
+     */
     public boolean isAnyDrillingFree() {
         for (ProcessingPoint p : processingPointsByType.get("Drilling")) {
             if (!p.isReserved()) return true;
@@ -468,19 +582,37 @@ public class ProcessEngine extends Engine {
         return false;
     }
 
+    /**
+     * Checks if the event list is empty.
+     *
+     * @return true if no events are scheduled
+     */
     public boolean isEmpty() {
         return eventList.isEmpty();
     }
 
+    /**
+     * Adds a simulation listener.
+     *
+     * @param l the listener to add
+     */
     public void addListener(SimulationListener l) {
         listeners.add(l);
     }
 
+    /**
+     * Starts the simulation.
+     */
     @Override
     public void startSimulation() {
         super.start();
     }
 
+    /**
+     * Gets all machines in the simulation.
+     *
+     * @return list of all machines
+     */
     public List<Machine> getAllMachines() {
         List<Machine> list = new ArrayList<>();
         for (ProcessingPoint p : allProcessingPoints) {
@@ -489,6 +621,10 @@ public class ProcessEngine extends Engine {
         return list;
     }
 
+    /**
+     * Resets the simulation engine.
+     * Stops the current simulation and clears the singleton instance.
+     */
     public static void reset() {
         if (instance != null) {
             instance.stopSimulation();
@@ -498,15 +634,37 @@ public class ProcessEngine extends Engine {
     }
 
 
+    /**
+     * Checks if a part was accepted.
+     *
+     * @param p the part to check
+     * @return true if the part is in the accepted list
+     */
     public boolean isAccepted(Part p) {
         return acceptedParts.contains(p);
     }
 
+    /**
+     * Checks if a part was scrapped.
+     *
+     * @param p the part to check
+     * @return true if the part is in the scrapped list
+     */
     public boolean isScrapped(Part p) {
         return scrappedParts.contains(p);
     }
 
+    /**
+     * Checks if a part was recycled.
+     *
+     * @param p the part to check
+     * @return true if the part is in the recycled list
+     */
     public boolean isRecycled(Part p) {
         return recycledParts.contains(p);
     }
 }
+
+
+
+

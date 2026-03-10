@@ -22,6 +22,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * JavaFX controller that coordinates simulation setup, execution, UI animation updates,
+ * queue visualization, and statistics window handling.
+ * <p>
+ * The controller bridges view-to-model and model-to-view interactions, listens to
+ * simulation events, and updates JavaFX components on the UI thread.
+ */
 public class SimulationController implements IControllerVtoM, IControllerMtoV, SimulationListener {
 
     @FXML private ComboBox<Part> detailTypeCombo;
@@ -47,12 +54,17 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     private Engine engine;
     private boolean paused = false;
 
-    // карта: id детали → последняя очередь, куда она заходила
+    /**
+     * Maps part id to the last queue or station identifier used by the animation layer.
+     */
     private final Map<Integer, String> lastQueueByPartId = new HashMap<>();
 
     PartDao partDao = new PartDao();
     List<Part> availableParts = partDao.getAllParts();
 
+    /**
+     * Initializes UI controls, default values, button actions, and animation view bindings.
+     */
     @FXML
     public void initialize() {
         availableParts = partDao.getAllParts();
@@ -78,6 +90,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         animationView.bindToPane(animationPane);
     }
 
+    /**
+     * Normalizes machine names from simulation/domain naming to UI node naming.
+     *
+     * @param name raw machine name
+     * @return UI-compatible machine name
+     */
     private String getUiMachineName(String name) {
         if (name.contains("Lathe")) return "Lathe";
         if (name.contains("Milling")) return "Milling";
@@ -89,7 +107,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     }
 
 
-    // === ЗАПУСК СИМУЛЯЦИИ ===
+    /**
+     * Starts a new simulation run or resumes a paused one.
+     */
     public void startSimulation() {
 
         if (engine != null && engine.isPaused()) {
@@ -106,7 +126,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         stopSimulation();
         paused = false;
 
-        // сброс визуала
+        // Reset animation state.
         animationView.resetAll();
         lastQueueByPartId.clear();
 
@@ -139,7 +159,13 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         engine.startSimulation();
     }
 
-    // === ОБРАБОТКА ПРИБЫТИЯ НА СТАНОК ===
+    // Arrival handling
+    /**
+     * Handles part arrival at a machine and updates movement/processing animation.
+     *
+     * @param part part that arrived
+     * @param machine target machine
+     */
     private void handleArrival(Part part, Machine machine) {
 
         if (machine == null) return;
@@ -153,7 +179,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
             fromQueue = getQueueForMachine(machineName);
         }
 
-        // Queue2 → Milling/Drilling
+        // Queue2 routes to either Milling or Drilling.
         if ("Queue2".equals(fromQueue)) {
 
             if ("Milling".equals(machineName)) {
@@ -173,14 +199,20 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
             return;
         }
 
-        // обычное движение
+        // Default movement from the remembered source queue.
         if (fromQueue != null) {
             animationView.movePart(part, fromQueue, machineName);
             lastQueueByPartId.put(part.getId(), machineName);
         }
     }
 
-    // === ОБРАБОТКА ЗАВЕРШЕНИЯ ОБРАБОТКИ ===
+    // Processing completion handling
+    /**
+     * Handles part processing completion and routes the part to the next queue/stage.
+     *
+     * @param part processed part
+     * @param machine machine that finished processing
+     */
     private void handleFinish(Part part, Machine machine) {
         String machineName = machine.getType();
 
@@ -194,26 +226,26 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
             }
 
             case "Milling" -> {
-                // Milling закончено — решаем, куда дальше
+                // Milling completed: decide the next destination.
                 if (part.isDrillingDone()) {
-                    // Обе операции выполнены → Heating
+                    // Both operations are completed -> Heating.
                     animationView.movePart(part, "Milling", "Queue5");
                     lastQueueByPartId.put(part.getId(), "Queue5");
                 } else {
-                    // Drilling ещё не было → отправляем в очередь сверловки
+                    // Drilling not done yet -> route to drilling queue.
                     animationView.movePart(part, "Milling", "Queue4");
                     lastQueueByPartId.put(part.getId(), "Queue4");
                 }
             }
 
             case "Drilling" -> {
-                // Drilling закончено — решаем, куда дальше
+                // Drilling completed: decide the next destination.
                 if (part.isMillingDone()) {
-                    // Обе операции выполнены → Heating
+                    // Both operations are completed -> Heating.
                     animationView.movePart(part, "Drilling", "Queue5");
                     lastQueueByPartId.put(part.getId(), "Queue5");
                 } else {
-                    // Milling ещё не было → отправляем в очередь фрезеровки
+                    // Milling not done yet -> route to milling queue.
                     animationView.movePart(part, "Drilling", "Queue3");
                     lastQueueByPartId.put(part.getId(), "Queue3");
                 }
@@ -244,7 +276,8 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
                     animationView.movePart(part, "Quality", "Queue6");
                 }
 
-                // --- обновляем прогресс ---
+                // Update progress
+                // Update completion progress (accepted + scrapped only).
                 int done = pe.getAcceptedParts().size()
                         + pe.getScrappedParts().size();
 
@@ -254,7 +287,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         }
     }
 
-    // === ОБРАБОТКА ЛОГОВ ОЧЕРЕДЕЙ ===
+    // Queue log handling
+    /**
+     * Handles queue log messages and synchronizes queue counters in the UI.
+     *
+     * @param message simulation log message
+     */
     private void handleLog(String message) {
 
         Integer partId = extractPartId(message);
@@ -267,7 +305,7 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
             animationView.decrementQueue("Queue1");
         }
 
-        // Queue2 (виртуальная)
+        // Queue2 (virtual queue).
         if (message.startsWith("QUEUE2 IN")) {
             animationView.incrementQueue("Queue2");
             lastQueueByPartId.put(partId, "Queue2");
@@ -317,6 +355,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     }
 
 
+    /**
+     * Extracts part id from a log message containing the token "Part <id>".
+     *
+     * @param msg source message
+     * @return parsed part id or {@code null} when missing/invalid
+     */
     private Integer extractPartId(String msg) {
         int idx = msg.indexOf("Part ");
         if (idx < 0) return null;
@@ -332,6 +376,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         }
     }
 
+    /**
+     * Returns the default queue name associated with a machine name.
+     *
+     * @param machineName UI machine name
+     * @return queue identifier or {@code null} when unknown
+     */
     private String getQueueForMachine(String machineName) {
         return switch (machineName) {
             case "Lathe" -> "Queue1";
@@ -344,18 +394,32 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         };
     }
 
-    // === КНОПКИ ===
+    // Control actions
+    /**
+     * Increases simulation speed by reducing delay between simulation ticks.
+     */
     @Override
     public void increaseSpeed() { adjustSpeed(0.7); }
 
+    /**
+     * Decreases simulation speed by increasing delay between simulation ticks.
+     */
     @Override
     public void decreaseSpeed() { adjustSpeed(1.3); }
 
+    /**
+     * Multiplies current engine delay by the given factor.
+     *
+     * @param factor delay multiplier
+     */
     private void adjustSpeed(double factor) {
         if (engine == null) return;
         engine.setDelay((long)(engine.getDelay() * factor));
     }
 
+    /**
+     * Toggles simulation paused/running state.
+     */
     private void togglePause() {
         if (engine == null) return;
 
@@ -364,6 +428,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         else engine.resumeSimulation();
     }
 
+    /**
+     * Stops the simulation thread and resets controller runtime state.
+     */
     private void stopSimulation() {
         if (engine != null) {
             engine.stopSimulation();
@@ -373,6 +440,9 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         paused = false;
     }
 
+    /**
+     * Updates machine count labels shown in the animation view.
+     */
     private void setMachineLabels() {
         animationView.setMachineLabel("Lathe", "x" + latheSpinner.getValue());
         animationView.setMachineLabel("Milling", "x" + millingSpinner.getValue());
@@ -383,7 +453,11 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     }
 
 
-    // === ИНТЕРФЕЙСЫ ===
+    /**
+     * Returns number of parts requested by the user.
+     *
+     * @return requested part amount
+     */
     @Override public int getPartAmount() { return Integer.parseInt(quantityField.getText()); }
     @Override public int getLatheCount() { return latheSpinner.getValue(); }
     @Override public int getMillingCount() { return millingSpinner.getValue(); }
@@ -392,6 +466,12 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
     @Override public int getHeatTreatmentCount() { return 1; }
     @Override public int getQualityControlCount() { return 1; }
 
+    /**
+     * Returns configured machine count for a specific machine type.
+     *
+     * @param type machine type key
+     * @return machine count for the given type, or {@code 1} when unknown
+     */
     @Override
     public int getMachineCountForType(String type) {
         return switch (type) {
@@ -405,6 +485,11 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
         };
     }
 
+    /**
+     * Receives simulation end time and enables statistics button.
+     *
+     * @param time simulation completion timestamp
+     */
     @Override
     public void showEndTime(double time) {
         System.out.println("Simulation finished at: " + time);
@@ -430,15 +515,18 @@ public class SimulationController implements IControllerVtoM, IControllerMtoV, S
 
     }
 
+    /**
+     * Opens the statistics window and injects calculated simulation statistics.
+     */
     private void openStatisticsWindow() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/statistics.fxml"));
             Parent root = loader.load();
 
-            // создаём stats
+            // Create statistics object.
             SimulationStats stats = new SimulationStats((ProcessEngine) engine);
 
-            // передаём в контроллер
+            // Pass statistics to controller.
             StatisticsController controller = loader.getController();
             controller.setStats(stats);
 

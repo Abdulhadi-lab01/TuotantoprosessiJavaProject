@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements heat-treatment time calculations for batch induction hardening.
+ */
 public class HeatingStrategy implements ProcessingStrategy {
 
     /*
@@ -20,6 +23,13 @@ public class HeatingStrategy implements ProcessingStrategy {
      * Efficiency affects only the upper bound.
      */
 
+    /**
+     * Calculates the heat-treatment time range for the given part batch cycle.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 
@@ -34,4 +44,3 @@ public class HeatingStrategy implements ProcessingStrategy {
         return new TimeRange(tMin, tMax);
     }
 }
-

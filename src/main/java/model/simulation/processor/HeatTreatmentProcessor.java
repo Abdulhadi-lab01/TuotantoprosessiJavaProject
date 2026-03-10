@@ -9,6 +9,11 @@ import model.simulation.queue.HeatTreatmentQueueManager;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Processor for handling batch heat treatment operations on parts.
+ * Manages batch processing where multiple parts are treated together.
+ * Implements batch formation logic based on batch size and maximum wait time.
+ */
 public class HeatTreatmentProcessor implements MachineHandler {
 
     private final HeatTreatmentQueueManager heatQueue;
@@ -24,6 +29,15 @@ public class HeatTreatmentProcessor implements MachineHandler {
     private final GrindingQueueManager grindingQueue;
 
 
+    /**
+     * Constructs a new HeatTreatmentProcessor.
+     *
+     * @param heatQueue the heat treatment queue manager
+     * @param batchSize the maximum number of parts in a batch
+     * @param maxWait the maximum wait time for batch formation
+     * @param totalParts the total number of parts in the simulation
+     * @param grindingQueue the grinding queue manager for processed parts
+     */
     public HeatTreatmentProcessor(
             HeatTreatmentQueueManager heatQueue,
             int batchSize,
@@ -39,7 +53,13 @@ public class HeatTreatmentProcessor implements MachineHandler {
     }
 
 
-    /** Добавление детали в очередь печи */
+    /**
+     * Adds a part to the heat treatment queue.
+     * Records the start time when the first part is added.
+     *
+     * @param part the part to add to the queue
+     * @return true if this is the first part in the queue, false otherwise
+     */
     public boolean enqueue(Part part) {
         boolean first = heatQueue.isEmpty();
 
@@ -52,7 +72,15 @@ public class HeatTreatmentProcessor implements MachineHandler {
         return first;
     }
 
-    /** Попытка запуска печи */
+    /**
+     * Attempts to start heat treatment batch processing.
+     * Batch is started if:
+     * - Enough parts are waiting (batchSize reached), OR
+     * - Maximum wait time exceeded and at least one part is waiting, OR
+     * - End of simulation and all remaining parts are waiting
+     *
+     * @param heatPoint the heat treatment processing point
+     */
     public void tryStartHeatTreatment(ProcessingPoint heatPoint) {
 
         if (heatPoint.isReserved()) return;
@@ -61,7 +89,7 @@ public class HeatTreatmentProcessor implements MachineHandler {
         int queueSize = heatQueue.size();
         int remaining = totalParts - heatProcessed;
 
-        // 1. Обычный режим: осталось >= размера партии
+        // 1. Normal mode: remaining parts >= batch size
         if (remaining >= batchSize) {
 
             if (queueSize >= batchSize) {
@@ -79,7 +107,7 @@ public class HeatTreatmentProcessor implements MachineHandler {
             return;
         }
 
-        // 2. Конец симуляции: осталось < размера партии
+        // 2. End of simulation: remaining parts < batch size
         if (remaining > 0 && queueSize == remaining) {
             startBatch(heatPoint);
             return;
@@ -92,6 +120,12 @@ public class HeatTreatmentProcessor implements MachineHandler {
         }
     }
 
+    /**
+     * Starts a new batch of parts for heat treatment.
+     * Dequeues parts up to batch size and begins service with the batch leader.
+     *
+     * @param heatPoint the heat treatment processing point
+     */
     private void startBatch(ProcessingPoint heatPoint) {
 
         currentBatch.clear();
@@ -118,7 +152,13 @@ public class HeatTreatmentProcessor implements MachineHandler {
         }
     }
 
-    /** Завершение партии */
+    /**
+     * Handles the completion of batch heat treatment.
+     * Advances all parts in the batch to the next stage and sends them to grinding queue.
+     *
+     * @param point the processing point where heat treatment finished
+     * @param part the leader part of the batch (other batch parts are in currentBatch)
+     */
     @Override
     public void handleFinish(ProcessingPoint point, Part part) {
         for (Part p : currentBatch) {
@@ -130,6 +170,11 @@ public class HeatTreatmentProcessor implements MachineHandler {
         heatProcessed += currentBatch.size();
     }
 
+    /**
+     * Gets the current batch of parts being heat treated.
+     *
+     * @return the list of parts in the current batch
+     */
     public List<Part> getCurrentBatch() {
         return currentBatch;
     }

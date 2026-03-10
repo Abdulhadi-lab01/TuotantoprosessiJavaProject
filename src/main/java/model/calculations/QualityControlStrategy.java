@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements quality-control time calculations for inspection operations.
+ */
 public class QualityControlStrategy implements ProcessingStrategy {
 
     /*
@@ -21,6 +24,13 @@ public class QualityControlStrategy implements ProcessingStrategy {
      * Efficiency affects only the upper bound.
      */
 
+    /**
+     * Calculates the quality-control time range for the given part.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 

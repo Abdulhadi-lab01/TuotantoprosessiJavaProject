@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements grinding-time calculations for journal grinding operations.
+ */
 public class GrindingStrategy implements ProcessingStrategy {
 
     /*
@@ -27,6 +30,13 @@ public class GrindingStrategy implements ProcessingStrategy {
      *      T_max = T_nominal / efficiency
      */
 
+    /**
+     * Calculates the grinding time range for the given part.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 

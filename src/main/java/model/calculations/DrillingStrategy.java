@@ -3,6 +3,9 @@ package model.calculations;
 import model.entity.Machine;
 import model.entity.Part;
 
+/**
+ * Implements drilling-time calculations based on average time per hole.
+ */
 public class DrillingStrategy implements ProcessingStrategy {
 
     /*
@@ -25,6 +28,13 @@ public class DrillingStrategy implements ProcessingStrategy {
      *      T_max = T_nominal / efficiency
      */
 
+    /**
+     * Calculates the drilling time range for the given part.
+     *
+     * @param part the part to process
+     * @param machine the machine used for processing
+     * @return the minimum/maximum processing time range
+     */
     @Override
     public TimeRange calculate(Part part, Machine machine) {
 

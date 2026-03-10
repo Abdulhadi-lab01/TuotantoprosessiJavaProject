@@ -7,10 +7,19 @@ import java.util.Properties;
 
 import static model.datasource.DatabaseInitializer.loadProperties;
 
+/**
+ * Manages database connections using a singleton pattern.
+ * Provides a shared connection instance for database operations.
+ */
 public class DatabaseConnection {
 
     private static Connection conn = null;
 
+    /**
+     * Retrieves the database connection. Creates a new connection if none exists or if the current one is closed.
+     *
+     * @return the active database Connection object
+     */
     public static Connection getConnection() {
         Properties props = loadProperties();
 
@@ -19,7 +28,7 @@ public class DatabaseConnection {
         String password = props.getProperty("db.password");
 
         try {
-            // если соединение отсутствует или закрыто — создаём новое
+            // If connection is absent or closed, create a new one
             if (conn == null || conn.isClosed()) {
                 conn = DriverManager.getConnection(url, user, password);
             }
@@ -32,7 +41,10 @@ public class DatabaseConnection {
     }
 
 
-    // Method to close the database connection when the application is shutting down
+    /**
+     * Closes the database connection when the application is shutting down.
+     * Ensures proper cleanup and resource release.
+     */
     public static void terminate() {
         if (conn != null) {
             try {
@@ -43,7 +55,7 @@ public class DatabaseConnection {
             } catch (SQLException e) {
                 e.printStackTrace();
             } finally {
-                conn = null; // ← важно!
+                conn = null; // Important: reset the connection reference
             }
         }
     }
